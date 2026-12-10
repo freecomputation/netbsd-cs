@@ -14,6 +14,55 @@ source)
     echo "Chalk derivative source ready: $dir"
     echo 'Stock Window Maker remains installed. See csupdate chalk help.'
     ;;
+build)
+    [ "$(uname -s)" = NetBSD ] || { echo 'Native Chalk build requires NetBSD.' >&2; exit 1; }
+    export PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/X11R7/bin:/usr/bin:/bin:/usr/sbin:/sbin
+    missing=0
+    for tool in git cc gmake autoconf automake libtoolize pkg-config gettext makeinfo; do
+        if ! command -v "$tool" >/dev/null 2>&1; then
+            echo "Missing build tool: $tool" >&2
+            missing=1
+        fi
+    done
+    [ "$missing" = 0 ] || { echo 'See csupdate chalk help for build prerequisites.' >&2; exit 1; }
+    [ -d /usr/X11R7/include/X11 ] || { echo 'Install the NetBSD X11 development sets first.' >&2; exit 1; }
+    base="$HOME/computation/operating-systems/chalk-builds"
+    umask 077
+    mkdir -p "$base"
+    work=$(mktemp -d "$base/build.XXXXXXXX")
+    prefix="$work/install"
+    log="$work/build.log"
+    echo "Experimental build directory: $work"
+    echo "Build log: $log"
+    # Never reuse or overwrite a user's source checkout or working window manager.
+    run() {
+        printf 'Running: %s\n' "$*" >&2
+        if ! "$@" >> "$log" 2>&1; then
+            echo "Build step failed; see $log" >&2
+            tail -n 40 "$log" >&2
+            exit 1
+        fi
+    }
+    run git clone --branch wmaker-0.96.0 --single-branch https://github.com/window-maker/wmaker.git "$work/source"
+    [ "$(git -C "$work/source" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3 ] || { echo 'Unexpected upstream revision; refusing build.' >&2; exit 1; }
+    run git -C "$work/source" apply --check "$root/config/chalk/0001-interaction.patch"
+    run git -C "$work/source" apply "$root/config/chalk/0001-interaction.patch"
+    run git -C "$work/source" diff --check
+    cd "$work/source"
+    export PKG_CONFIG_PATH=/usr/pkg/lib/pkgconfig:/usr/pkg/share/pkgconfig:/usr/X11R7/lib/pkgconfig
+    export CPPFLAGS="-I/usr/pkg/include -I/usr/X11R7/include"
+    export LDFLAGS="-L/usr/pkg/lib -Wl,-rpath,/usr/pkg/lib -L/usr/X11R7/lib -Wl,-rpath,/usr/X11R7/lib"
+    run sh autogen.sh
+    run ./configure --disable-animations --prefix="$prefix" --x-includes=/usr/X11R7/include --x-libraries=/usr/X11R7/lib
+    run gmake -j2
+    run gmake install
+    mkdir "$work/test-home"
+    run env HOME="$work/test-home" "$prefix/bin/wmaker" --version
+    printf '%s\n' "$prefix/bin/wmaker" > "$work/BUILT"
+    echo "Chalk compiled and installed privately: $prefix/bin/wmaker"
+    echo 'Version check passed; graphical runtime has NOT been validated.'
+    echo 'Your current desktop and session configuration have not been changed.'
+    ;;
 help) cat "$root/docs/chalk.md";;
-*) echo 'Usage: csupdate chalk source|help' >&2; exit 2;;
+*) echo 'Usage: csupdate chalk source|build|help' >&2; exit 2;;
 esac

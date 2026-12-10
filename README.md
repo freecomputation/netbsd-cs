@@ -282,7 +282,9 @@ clear a TPM, or flash firmware to work around a package or installer failure.
 Chalk is a maintained source-level derivative of Window Maker 0.96.0.
 Its first C changes add larger resize targets, predictable double-click
 maximize and persistent keyboard resize. The patched source can be prepared
-with `csupdate chalk source` by an ordinary user. It is **not yet a supported
+with `csupdate chalk source` by an ordinary user. The experimental
+`csupdate chalk build` command attempts a native build into a private directory
+without altering the running desktop. It is **not yet a supported
 replacement binary**; do not overwrite your working Window Maker installation.
 See the [Chalk architecture and validation plan](docs/chalk.md).
 

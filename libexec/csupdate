@@ -33,6 +33,7 @@ csupdate controls apply|safe|restore  Window Maker interaction settings (user)
 csupdate graphics           Read-only display and driver diagnostics
 csupdate panel              Start optional NetBSD-CS taskbar (user)
 csupdate chalk source       Prepare the patched Window Maker source (user)
+csupdate chalk build        Experimental private native build (user)
 csupdate chalk help         Derivative design and validation guide
 csupdate launch APP         Open an application or local resource (user)
 csupdate lab                Run local functional experiments

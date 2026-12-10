@@ -21,8 +21,27 @@ utilities remain BSD-2-Clause unless otherwise noted.
 
 csupdate chalk source prepares a patched source checkout, not a binary install.
 CI checks that the patch applies to the pinned source and attempts to compile
-it on Linux. NetBSD package integration and nested X11 runtime tests are
-separate release gates. Do not replace the running wmaker binary on the T420.
+it on Linux. An experimental native NetBSD build is also available:
+
+    csupdate chalk build
+
+Run it as an ordinary user, not root. It checks for the compiler, Git, GNU make,
+Autoconf, Automake, libtoolize, pkg-config, gettext and makeinfo, and needs
+the NetBSD X11 development sets. Additional libraries may be reported by
+configure. Use pkgin search to locate missing tools and install only reviewed
+packages from your configured repository. No packages are installed by the
+build command itself.
+
+Every attempt creates a new private directory beneath
+~/computation/operating-systems/chalk-builds. The pinned upstream is cloned
+and patched afresh, compiled with two jobs, and installed into that attempt's
+install directory. Build output is retained in build.log; a BUILT marker
+appears only after the private binary passes its version check. The command
+never modifies the existing source checkout, system Window Maker or login
+configuration. A failed build can be inspected without affecting the desktop.
+
+Native compilation, pkgsrc integration and nested X11 runtime tests remain
+separate validation gates; a successful version check is not a desktop test. Do not replace the running wmaker binary on the T420.
 The current menu and desktop controls remain the supported fallback.
 Graphics corruption still requires csupdate graphics and hardware testing.
 
