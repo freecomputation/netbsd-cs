@@ -1,7 +1,7 @@
 # NetBSD-CS
 
 <p align="center">
-  <img src="docs/assets/netbsd-cs.svg" alt="NetBSD-CS project logo" width="480" />
+  <img src="docs/assets/netbsd-cs-logo.svg" alt="NetBSD-CS project logo" width="480" />
 </p>
 
 A workstation for the study of computation itself. An independent Free Computation project based on upstream NetBSD, initially targeting the Libreboot ThinkPad X200 (amd64, SeaBIOS).
