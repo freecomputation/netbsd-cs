@@ -63,6 +63,7 @@ build)
     echo 'Version check passed; graphical runtime has NOT been validated.'
     echo 'Your current desktop and session configuration have not been changed.'
     ;;
+enable|disable|status) exec sh "$root/libexec/cs-chalk-session" "$root" "$action" "${3:-}";;
 help) cat "$root/docs/chalk.md";;
-*) echo 'Usage: csupdate chalk source|build|help' >&2; exit 2;;
+*) echo 'Usage: csupdate chalk source|build|enable [BUILD]|disable|status|help' >&2; exit 2;;
 esac

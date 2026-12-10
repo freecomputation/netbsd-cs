@@ -37,10 +37,10 @@ cc -std=c99 -Wall -Wextra -Werror -pthread research/parallel-computing/threads.c
 python3 research/mathematics/numerics.py
 sh libexec/csupdate help | grep -q 'desktop apply|restore'
 sh libexec/csupdate help | grep -q 'browser dillo|lynx'
-grep -q 'no JavaScript' config/WMRootMenu
+! grep -Ei 'chatgpt|javascript|compatibility' config/WMRootMenu
 sh libexec/csupdate help | grep -q 'network install'
 sh libexec/csupdate help | grep -q 'xfce4\|Xfce Terminal'
-grep -q 'https://chatgpt.com/' libexec/cs-app
+! grep -qi 'chatgpt' libexec/cs-app
 grep -q 'launch network' config/WMRootMenu
 sh libexec/csupdate network help | grep -q 'ctrl_interface'
 sh libexec/csupdate help | grep -q 'csupdate upgrade            '
@@ -50,6 +50,8 @@ grep -q 'launch files' config/WMRootMenu
 grep -q 'panel_items = TSC' config/tint2rc
 sh libexec/csupdate help | grep -q 'chalk source'
 sh libexec/csupdate help | grep -q 'chalk build'
+sh libexec/csupdate help | grep -q 'chalk enable'
+sh tests/chalk-session.sh
 if [ "$(uname -s)" != NetBSD ] || [ "$(id -u)" = 0 ]; then
     if sh libexec/csupdate chalk build; then exit 1; fi
 fi

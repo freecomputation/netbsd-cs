@@ -40,8 +40,35 @@ appears only after the private binary passes its version check. The command
 never modifies the existing source checkout, system Window Maker or login
 configuration. A failed build can be inspected without affecting the desktop.
 
-Native compilation, pkgsrc integration and nested X11 runtime tests remain
-separate validation gates; a successful version check is not a desktop test. Do not replace the running wmaker binary on the T420.
+## Experimental live session
+
+A native build and version check have passed on the development T420.
+A nested server is optional for manual testing. Save your work before logout.
+As your ordinary user, run:
+
+    csupdate desktop apply
+    csupdate chalk enable
+    csupdate chalk status
+
+Enable selects the newest completed private build, or accepts its explicit
+directory name (build.XXXXXXXX). It replaces only the standard final Window
+Maker exec line in existing .xinitrc and .xsession files, keeping original
+copies in ~/.netbsd-cs-chalk. Missing session files are created from the
+standard configuration; custom session files are refused rather than replaced.
+The existing desktop is not stopped. Log out and back in (or run startx from
+the console) to test Chalk. Stock Window Maker remains installed. Both use the
+same Window Maker user preferences; back up personal settings before testing.
+
+To return to stock, run csupdate chalk disable as the ordinary user and log
+out and back in. The session wrapper is independent of the installed project
+revision. If graphical login fails, switch to a text console, log in and run
+the disable command, or remove ~/.netbsd-cs-chalk/selected to select stock
+without depending on csupdate. Original session backups are retained.
+A missing Chalk binary or a nonzero exit falls back to stock Window Maker.
+A hung window manager still requires logging out or switching to a console.
+
+Native graphical runtime and pkgsrc integration remain unverified; a
+successful version check is not a desktop test.
 The current menu and desktop controls remain the supported fallback.
 Graphics corruption still requires csupdate graphics and hardware testing.
 
@@ -61,6 +88,6 @@ around a different desktop environment. Replace them only with tested
 first-party equivalents. Avoid an in-place fork of pkgsrc libraries until
 packaging can coexist with upstream Window Maker.
 
-Release gates: clean build on NetBSD amd64; nested X11 login and exit; move,
+Release gates: clean build on NetBSD amd64; graphical login and exit (nested or direct); move,
 resize, maximize and cancel; focus across multiple clients; multiple workspaces;
 recovery with stock Window Maker; no regressions on Intel X200/T420.

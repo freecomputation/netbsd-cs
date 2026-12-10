@@ -1,0 +1,85 @@
+#!/bin/sh
+set -eu
+root=$1; action=$2; requested=$3
+[ "$(id -u)" != 0 ] || { echo 'Run as ordinary user.' >&2; exit 1; }
+umask 077
+state="$HOME/.netbsd-cs-chalk"
+base="$HOME/computation/operating-systems/chalk-builds"
+fail() { echo "$*" >&2; exit 1; }
+valid_build() {
+    case "$1" in build.*) ;; *) return 1;; esac
+    case "$1" in *[!A-Za-z0-9._-]*) return 1;; esac
+    [ -f "$base/$1/BUILT" ] && [ -x "$base/$1/install/bin/wmaker" ] || return 1
+    IFS= read -r marked < "$base/$1/BUILT" || return 1
+    [ "$marked" = "$base/$1/install/bin/wmaker" ]
+}
+case "$action" in
+status)
+    if [ -f "$state/selected" ]; then
+        IFS= read -r build < "$state/selected"
+        if valid_build "$build"; then echo "Next session: Chalk ($build)"; else echo 'Next session: stock fallback (selected build unavailable)'; fi
+    else
+        echo 'Next session: stock Window Maker'
+    fi
+    ;;
+disable)
+    rm -f "$state/selected"
+    echo 'Stock Window Maker selected for next login. Original session backups retained.'
+    ;;
+enable)
+    [ -x /usr/pkg/bin/wmaker ] || fail 'Stock Window Maker fallback is missing.'
+    if [ -z "$requested" ]; then
+        # Select newest successful marker by modification time, not directory name.
+        for marker in "$base"/build.*/BUILT; do
+            [ -f "$marker" ] || continue
+            dir=$(dirname "$marker"); name=$(basename "$dir")
+            valid_build "$name" || continue
+            if [ -z "$requested" ] || [ "$marker" -nt "$base/$requested/BUILT" ]; then requested=$name; fi
+        done
+    fi
+    valid_build "$requested" || fail 'No completed Chalk build found. Run csupdate chalk build first.'
+    [ ! -L "$state" ] || fail 'Refusing symlinked Chalk state directory.'
+    mkdir -p "$state"
+    # Validate both files before making any session changes. Accept only a
+    # recognizable stock exec or our own wrapper, leaving other lines intact.
+    for name in .xinitrc .xsession; do
+        file="$HOME/$name"
+        [ ! -L "$file" ] || fail "Custom symlink: $file; refusing to modify."
+        if [ -e "$file" ]; then
+            [ -f "$file" ] || fail "Not a regular file: $file"
+            awk '
+                /^[[:space:]]*exec[[:space:]]+(\/usr\/pkg\/bin\/)?wmaker[[:space:]]*$/ { n++ }
+                $0 == "exec \"$HOME/.netbsd-cs-chalk/session\"" { n++ }
+                END { exit(n != 1) }
+            ' "$file" || fail "Custom session: $file; refusing to modify."
+        fi
+    done
+    temp=$(mktemp -d "$state/stage.XXXXXXXX")
+    trap 'rm -rf "$temp"' EXIT
+    trap 'exit 1' HUP INT TERM
+    cp "$root/config/chalk/session.sh" "$temp/session"
+    chmod 700 "$temp/session"
+    for name in .xinitrc .xsession; do
+        file="$HOME/$name"
+        if [ -f "$file" ]; then
+            if [ ! -e "$state/$name.original" ]; then cp -p "$file" "$state/$name.original"; fi
+            src="$file"
+        else
+            src="$root/config/xinitrc"
+        fi
+        awk '
+            /^[[:space:]]*exec[[:space:]]+(\/usr\/pkg\/bin\/)?wmaker[[:space:]]*$/ { print "exec \"$HOME/.netbsd-cs-chalk/session\""; next }
+            { print }
+        ' "$src" > "$temp/$name"
+        chmod 700 "$temp/$name"
+        sh -n "$temp/$name"
+    done
+    printf '%s\n' "$requested" > "$temp/selected"
+    mv -f "$temp/session" "$state/session"
+    for name in .xinitrc .xsession; do mv -f "$temp/$name" "$HOME/$name"; done
+    mv -f "$temp/selected" "$state/selected"
+    echo "Chalk selected for next login: $requested"
+    echo 'Save work, log out and back in. Stock Window Maker remains available.'
+    ;;
+*) exit 2;;
+esac

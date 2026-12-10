@@ -198,8 +198,7 @@ exit
 ```
 
 Choose only the applications you need. Approve each package transaction after
-review. Firefox provides modern JavaScript-capable browsing for university
-services, Chatto and ChatGPT; Dillo and Lynx are script-free alternatives.
+review. Firefox, Dillo and Lynx are available as optional browsers.
 Xfce Terminal is a standalone application, **not** a switch to Xfce.
 The optional tint2 panel and PCManFM file manager are transitional components,
 not the final Chalk desktop architecture.
@@ -284,8 +283,9 @@ Its first C changes add larger resize targets, predictable double-click
 maximize and persistent keyboard resize. The patched source can be prepared
 with `csupdate chalk source` by an ordinary user. The experimental
 `csupdate chalk build` command attempts a native build into a private directory
-without altering the running desktop. It is **not yet a supported
-replacement binary**; do not overwrite your working Window Maker installation.
+without altering the running desktop. Use `csupdate chalk enable` to select a
+completed private build for the next login and `csupdate chalk disable` to
+return to stock. This is experimental; do not overwrite the system Window Maker.
 See the [Chalk architecture and validation plan](docs/chalk.md).
 
 We aim to own the desktop interaction model, task switcher, launcher, settings,

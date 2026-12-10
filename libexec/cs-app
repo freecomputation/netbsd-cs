@@ -24,7 +24,6 @@ terminal) term;;
 manual) term man man;;
 top) term top;;
 firefox) web;;
-chatgpt) web https://chatgpt.com/;;
 network) if command -v wpa_gui >/dev/null 2>&1; then exec wpa_gui; else term sh -c 'echo "Install as root: csupdate network install"; echo "Then read csupdate network help"'; fi;;
 network-status) term /usr/local/bin/csupdate network status;;
 network-help) term more "$root/docs/network.md";;
