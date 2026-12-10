@@ -1,0 +1,3 @@
+https://github.com/window-maker/wmaker.git
+wmaker-0.96.0
+d0aa2cefcdd3ea72fa463213314757647cde46b3

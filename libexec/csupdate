@@ -32,6 +32,8 @@ csupdate desktop install    Install optional taskbar and file manager (root)
 csupdate controls apply|safe|restore  Window Maker interaction settings (user)
 csupdate graphics           Read-only display and driver diagnostics
 csupdate panel              Start optional NetBSD-CS taskbar (user)
+csupdate chalk source       Prepare the patched Window Maker source (user)
+csupdate chalk help         Derivative design and validation guide
 csupdate launch APP         Open an application or local resource (user)
 csupdate lab                Run local functional experiments
 csupdate browser dillo|lynx|firefox  Install selected browser (root)
@@ -139,6 +141,7 @@ desktop)
 controls) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-controls" "$2";;
 graphics) exec sh "$root/libexec/cs-graphics";;
 panel) exec sh "$root/libexec/cs-panel" "$root" start;;
+chalk) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-chalk" "$root" "$2";;
 launch) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-app" "$root" "$2";;
 lab) [ "$(id -u)" != 0 ] || { echo 'Run labs as your ordinary user.' >&2; exit 1; }; exec sh "$root/libexec/cs-labs" "$root";;
 browser)

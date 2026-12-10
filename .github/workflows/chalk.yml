@@ -1,0 +1,31 @@
+name: Chalk source derivative
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool pkg-config gettext texinfo libx11-dev libxext-dev libxmu-dev libxpm-dev libxft-dev libfontconfig1-dev libxinerama-dev libxrandr-dev libxrender-dev libjpeg-dev libpng-dev libtiff-dev libgif-dev libbsd-dev
+      - name: Fetch pinned upstream and apply derivative
+        run: |
+          git clone --branch wmaker-0.96.0 --single-branch https://github.com/window-maker/wmaker.git "$RUNNER_TEMP/chalk"
+          test "$(git -C "$RUNNER_TEMP/chalk" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3
+          git -C "$RUNNER_TEMP/chalk" apply --check "$GITHUB_WORKSPACE/config/chalk/0001-interaction.patch"
+          git -C "$RUNNER_TEMP/chalk" apply "$GITHUB_WORKSPACE/config/chalk/0001-interaction.patch"
+          git -C "$RUNNER_TEMP/chalk" diff --check
+      - name: Compile derivative (Linux host only)
+        run: |
+          cd "$RUNNER_TEMP/chalk"
+          sh autogen.sh
+          ./configure --disable-animations --prefix="$RUNNER_TEMP/chalk-install"
+          make -j2
+          make install
+          "$RUNNER_TEMP/chalk-install/bin/wmaker" --version

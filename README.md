@@ -53,6 +53,10 @@ keyboard resize controls and reversible settings. See [desktop conventions](docs
 For convenient updates use `csupdate upgrade` as root and review the displayed revision.
 This workstation preview awaits physical runtime verification.
 
+Chalk is now a maintained source-level Window Maker derivative in development.
+See [Chalk architecture and source preparation](docs/chalk.md). The patched
+window manager is not yet a supported replacement for the installed binary.
+
 ## Libreboot compatibility
 
 Read [the X200 boot contract](docs/libreboot.md). We retain the firmware GRUB menu and target its SeaBIOS handoff, not direct BSD kernel boot from bare-metal GRUB. See [offline bundle prototype](docs/offline.md) for package preparation.

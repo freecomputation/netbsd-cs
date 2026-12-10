@@ -1,0 +1,6 @@
+Chalk modifications to GNU Window Maker 0.96.0.
+Copyright (c) 2026 Free Computation contributors.
+The Window Maker derivative patches are licensed under GPL-2.0-or-later,
+not the repository's BSD-2-Clause license. Preserve all upstream notices
+and distribute corresponding source and license with any derivative binary.
+Upstream: https://github.com/window-maker/wmaker

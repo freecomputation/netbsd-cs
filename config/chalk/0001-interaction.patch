@@ -1,0 +1,145 @@
+diff --git a/src/wconfig.h.in b/src/wconfig.h.in
+--- a/src/wconfig.h.in
++++ b/src/wconfig.h.in
+@@ -344,9 +344,9 @@
+ #define MAX_WINDOW_SHORTCUTS      10
+ #define MIN_TITLEFONT_HEIGHT(h)   ((h)>14 ? (h) : 14)
+ #define TITLEBAR_HEIGHT           18  /* window's titlebar height */
+-#define RESIZEBAR_HEIGHT          8   /* height of the resizebar */
+-#define RESIZEBAR_MIN_WIDTH       20  /* min width of handles-corner_width */
+-#define RESIZEBAR_CORNER_WIDTH    28  /* width of the corner of resizebars */
++#define RESIZEBAR_HEIGHT          14  /* Chalk: larger pointer target */
++#define RESIZEBAR_MIN_WIDTH       20  /* min width of handles-corner_width */
++#define RESIZEBAR_CORNER_WIDTH    40  /* Chalk: accessible corner target */
+ #define MENU_INDICATOR_SPACE      12
+ #define MIN_WINDOW_SIZE	          5   /* minimum size for windows */
+ #define ICON_WIDTH                64  /* size of the icon window */
+diff --git a/src/window.c b/src/window.c
+--- a/src/window.c
++++ b/src/window.c
+@@ -2902,8 +2902,18 @@
+ 
+ 	event->xbutton.state &= w_global.shortcut.modifiers_mask;
+ 
+-	if (event->xbutton.button == Button1 ) {
+-		if (event->xbutton.state == 0 ) {
++	/* Chalk: ordinary double-click maximizes or restores a resizable window. */
++	if (event->xbutton.button == Button1 && event->xbutton.state == 0 &&
++	    IS_RESIZABLE(wwin) && !wwin->flags.shaded) {
++		if ((wwin->flags.maximized & (MAX_VERTICAL | MAX_HORIZONTAL)) ==
++		    (MAX_VERTICAL | MAX_HORIZONTAL))
++			wUnmaximizeWindow(wwin);
++		else
++			wMaximizeWindow(wwin, MAX_VERTICAL | MAX_HORIZONTAL, wGetHeadForWindow(wwin));
++		return;
++	}
++	if (event->xbutton.button == Button1 ) {
++		if (event->xbutton.state == 0 ) {
+ 			if (!WFLAGP(wwin, no_shadeable) & !wPreferences.double_click_fullscreen) {
+ 				/* shade window */
+ 				if (wwin->flags.shaded)
+diff --git a/src/moveres.c b/src/moveres.c
+--- a/src/moveres.c
++++ b/src/moveres.c
+@@ -1363,8 +1363,10 @@
+ 	Time lastTime = 0;
+ 	KeyCode shiftl, shiftr, ctrlmode;
+ 	KeySym keysym = NoSymbol;
+-	int moment = 0;
+-	int modes = ((IS_MOVABLE(wwin) ? MOVABLE_BIT : 0) | (IS_RESIZABLE(wwin) ? RESIZABLE_BIT : 0));
++	int moment = 0;
++	/* Chalk: R/M choose a persistent mode; Ctrl remains a temporary override. */
++	int chalk_resize = 0;
++	int modes = ((IS_MOVABLE(wwin) ? MOVABLE_BIT : 0) | (IS_RESIZABLE(wwin) ? RESIZABLE_BIT : 0));
+ 	int head = ((wPreferences.auto_arrange_icons && wXineramaHeads(scr) > 1)
+ 		    ? wGetHeadForWindow(wwin)
+ 		    : scr->xine_info.primary_head);
+@@ -1453,7 +1455,7 @@
+ 				kspeed = _KS;
+ 			lastTime = event.xkey.time;
+ 			if (modes == (MOVABLE_BIT | RESIZABLE_BIT)) {
+-				if ((event.xkey.state & ControlMask) && !wwin->flags.shaded) {
++				if ((chalk_resize || (event.xkey.state & ControlMask)) && !wwin->flags.shaded) {
+ 					ctrlmode = 1;
+ 					wUnselectWindows(scr);
+ 				} else {
+@@ -1467,8 +1469,18 @@
+ 					cyclePositionDisplay(wwin, src_x + off_x, src_y + off_y, ww, wh);
+ 			} else {
+ 
+-				keysym = XLookupKeysym(&event.xkey, 0);
+-				switch (keysym) {
++				keysym = XLookupKeysym(&event.xkey, 0);
++				switch (keysym) {
++				case XK_r:
++					if ((modes & RESIZABLE_BIT) && !wwin->flags.shaded) {
++						chalk_resize = ctrlmode = 1;
++						wUnselectWindows(scr);
++					}
++					break;
++				case XK_m:
++					if (modes & MOVABLE_BIT)
++						chalk_resize = ctrlmode = 0;
++					break;
+ 				case XK_Return:
+ #ifdef XK_KP_Enter
+ 				case XK_KP_Enter:
+diff --git a/src/defaults.c b/src/defaults.c
+--- a/src/defaults.c
++++ b/src/defaults.c
+@@ -429,7 +429,7 @@
+ 	    &wPreferences.raise_appicons_when_bouncing, getBool, NULL, NULL, NULL},
+ 	{"DoNotMakeAppIconsBounce", "NO", NULL,
+ 	    &wPreferences.do_not_make_appicons_bounce, getBool, NULL, NULL, NULL},
+-	{"DoubleClickTime", "250", (void *)&wPreferences.dblclick_time,
++	{"DoubleClickTime", "350", (void *)&wPreferences.dblclick_time,
+ 	    &wPreferences.dblclick_time, getInt, setDoubleClick, NULL, NULL},
+ 	{"ClipAutoraiseDelay", "600", NULL,
+ 	     &wPreferences.clip_auto_raise_delay, getInt, NULL, NULL, NULL},
+@@ -459,13 +459,13 @@
+ 	    &wPreferences.opaque_resize, getBool, NULL, NULL, NULL},
+ 	{"OpaqueMoveResizeKeyboard", "NO", NULL,
+ 	    &wPreferences.opaque_move_resize_keyboard, getBool, NULL, NULL, NULL},
+-	{"DisableAnimations", "NO", NULL,
+-	    &wPreferences.no_animations, getBool, NULL, NULL, NULL},
+-	{"DontLinkWorkspaces", "YES", NULL,
+-	    &wPreferences.no_autowrap, getBool, NULL, NULL, NULL},
+-	{"WindowSnapping", "NO", NULL,
+-	    &wPreferences.window_snapping, getBool, NULL, NULL, NULL},
+-	{"SnapEdgeDetect", "1", NULL,
++	{"DisableAnimations", "YES", NULL,
++	    &wPreferences.no_animations, getBool, NULL, NULL, NULL},
++	{"DontLinkWorkspaces", "YES", NULL,
++	    &wPreferences.no_autowrap, getBool, NULL, NULL, NULL},
++	{"WindowSnapping", "YES", NULL,
++	    &wPreferences.window_snapping, getBool, NULL, NULL, NULL},
++	{"SnapEdgeDetect", "8", NULL,
+ 	    &wPreferences.snap_edge_detect, getInt, NULL, NULL, NULL},
+ 	{"SnapCornerDetect", "10", NULL,
+ 	    &wPreferences.snap_corner_detect, getInt, NULL, NULL, NULL},
+@@ -558,7 +558,7 @@
+ 	    NULL, getFont, setWinTitleFont, NULL, NULL},
+ 	{"WindowTitleExtendSpace", DEF_WINDOW_TITLE_EXTEND_SPACE, NULL,
+ 	    &wPreferences.window_title_clearance, getInt, setClearance, NULL, NULL},
+-	{"WindowTitleMinHeight", "0", NULL,
++	{"WindowTitleMinHeight", "26", NULL,
+ 	    &wPreferences.window_title_min_height, getInt, setClearance, NULL, NULL},
+ 	{"WindowTitleMaxHeight", NUM2STRING(INT_MAX), NULL,
+ 	    &wPreferences.window_title_max_height, getInt, setClearance, NULL, NULL},
+@@ -653,11 +653,11 @@
+ 	    NULL, getKeybind, setKeyGrab, NULL, NULL},
+ 	{"HideOthersKey", "None", (void *)WKBD_HIDE_OTHERS,
+ 	    NULL, getKeybind, setKeyGrab, NULL, NULL},
+-	{"MoveResizeKey", "None", (void *)WKBD_MOVERESIZE,
+-	    NULL, getKeybind, setKeyGrab, NULL, NULL},
+-	{"CloseKey", "None", (void *)WKBD_CLOSE,
+-	    NULL, getKeybind, setKeyGrab, NULL, NULL},
+-	{"MaximizeKey", "None", (void *)WKBD_MAXIMIZE,
++	{"MoveResizeKey", "Mod1+F8", (void *)WKBD_MOVERESIZE,
++	    NULL, getKeybind, setKeyGrab, NULL, NULL},
++	{"CloseKey", "Mod1+F4", (void *)WKBD_CLOSE,
++	    NULL, getKeybind, setKeyGrab, NULL, NULL},
++	{"MaximizeKey", "Mod1+F10", (void *)WKBD_MAXIMIZE,
+ 	    NULL, getKeybind, setKeyGrab, NULL, NULL},
+ 	{"VMaximizeKey", "None", (void *)WKBD_VMAXIMIZE,
+ 	    NULL, getKeybind, setKeyGrab, NULL, NULL},

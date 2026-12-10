@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+root=$1; action=$2
+[ "$(id -u)" != 0 ] || { echo 'Run as ordinary user.' >&2; exit 1; }
+case "$action" in
+source)
+    dir="$HOME/computation/operating-systems/chalk"
+    [ ! -e "$dir" ] && [ ! -L "$dir" ] || { echo "Already exists: $dir; preserve your checkout."; exit 1; }
+    mkdir -p "$(dirname "$dir")"
+    git clone --branch wmaker-0.96.0 --single-branch https://github.com/window-maker/wmaker.git "$dir"
+    [ "$(git -C "$dir" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3 ] || { echo 'Unexpected upstream revision; refusing patch.' >&2; exit 1; }
+    git -C "$dir" apply --check "$root/config/chalk/0001-interaction.patch"
+    git -C "$dir" apply "$root/config/chalk/0001-interaction.patch"
+    echo "Chalk derivative source ready: $dir"
+    echo 'Stock Window Maker remains installed. See csupdate chalk help.'
+    ;;
+help) cat "$root/docs/chalk.md";;
+*) echo 'Usage: csupdate chalk source|help' >&2; exit 2;;
+esac
