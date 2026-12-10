@@ -42,7 +42,7 @@ static int screen, width, height, panel, settings_mode;
 static unsigned long bg, fg, accent, muted;
 static Atom wmdelete, active_atom;
 static char query[80];
-static int rows[64], nrows, selected;
+static int rows[64], nrows, selected, first_row, visible_rows;
 static Window tasks[32];
 static int ntasks, task_start[32], task_end[32];
 static int ignore_x(Display *display, XErrorEvent *err) { (void)display; (void)err; return 0; }
@@ -97,6 +97,22 @@ static int link_up(void) {
     freeifaddrs(all);
     return up;
 }
+static int task_visible(Window w) {
+    unsigned long n=0; int fmt=0; int visible=1;
+    unsigned char *p=property(w,atom("_NET_WM_STATE"),XA_ATOM,&n,&fmt);
+    if(p&&fmt==32) {
+        Atom skip=atom("_NET_WM_STATE_SKIP_TASKBAR");
+        for(unsigned long i=0;i<n;i++)if(((Atom*)p)[i]==skip)visible=0;
+    }
+    if(p)XFree(p);
+    p=property(w,atom("_NET_WM_WINDOW_TYPE"),XA_ATOM,&n,&fmt);
+    if(p&&fmt==32) {
+        Atom dock=atom("_NET_WM_WINDOW_TYPE_DOCK"), desktop=atom("_NET_WM_WINDOW_TYPE_DESKTOP");
+        for(unsigned long i=0;i<n;i++)if(((Atom*)p)[i]==dock||((Atom*)p)[i]==desktop)visible=0;
+    }
+    if(p)XFree(p);
+    return visible;
+}
 static void draw_panel(void) {
     unsigned long n=0; int fmt=0;
     unsigned char *p=property(root,atom("_NET_CLIENT_LIST"),XA_WINDOW,&n,&fmt);
@@ -109,7 +125,7 @@ static void draw_panel(void) {
     if(p&&fmt==32) {
         Window *list=(Window *)p;
         for(unsigned long i=0;i<n&&ntasks<32&&x+72<end;i++) {
-            if(list[i]==win)continue;
+            if(list[i]==win||!task_visible(list[i]))continue;
             char name[64]; title(list[i],name,sizeof name);
             name[13]=0; if(!name[0])continue;
             int w=100;if(x+w>end)w=end-x;
@@ -140,10 +156,20 @@ static void draw_menu(void) {
     char buf[128];snprintf(buf,sizeof buf,"Search: %s_",query);label(16,67,buf,fg);
     nrows=0;for(size_t i=0;i<count;i++)if(match(list[i].label,query))rows[nrows++]=(int)i;
     if(selected>=nrows)selected=nrows? nrows-1:0;
-    for(int i=0;i<nrows;i++){int y=80+i*24; if(y+24>height)break;
+    visible_rows=(height-108)/24;
+    if(visible_rows<1)visible_rows=1;
+    if(selected<first_row)first_row=selected;
+    if(selected>=first_row+visible_rows)first_row=selected-visible_rows+1;
+    if(first_row<0)first_row=0;
+    for(int i=first_row;i<nrows&&i<first_row+visible_rows;i++){
+        int y=80+(i-first_row)*24;
         if(i==selected)rect(7,y,width-14,23,muted);
         label(16,y+16,list[rows[i]].label,fg);
     }
+    if(nrows)snprintf(buf,sizeof buf,"%d-%d / %d   Enter: open   Esc: close",first_row+1,
+        first_row+visible_rows<nrows?first_row+visible_rows:nrows,nrows);
+    else snprintf(buf,sizeof buf,"No matching applications");
+    label(16,height-10,buf,fg);
     XFlush(d);
 }
 int main(int argc,char **argv) {
@@ -187,13 +213,20 @@ int main(int argc,char **argv) {
             if(e.type==DestroyNotify&&e.xdestroywindow.window==win){running=0;break;}
             if(e.type==ButtonPress){
                 int x=e.xbutton.x,y=e.xbutton.y;
-                if(panel){if(x<100)run("launcher");else if(x<175)run("terminal");else if(x<255)run("settings");else for(int i=0;i<ntasks;i++)if(x>=task_start[i]&&x<task_end[i])activate(tasks[i]);}
-                else if(y>=80&&(y-80)/24<nrows){run(catalog()[rows[(y-80)/24]].id);running=0;}
+                if(panel&&e.xbutton.button==Button1){if(x<100)run("launcher");else if(x<175)run("terminal");else if(x<255)run("settings");else for(int i=0;i<ntasks;i++)if(x>=task_start[i]&&x<task_end[i])activate(tasks[i]);}
+                else if(!panel&&e.xbutton.button==Button4){if(selected>0)selected--;}
+                else if(!panel&&e.xbutton.button==Button5){if(selected+1<nrows)selected++;}
+                else if(!panel&&e.xbutton.button==Button1&&y>=80&&(y-80)/24<visible_rows&&
+                    first_row+(y-80)/24<nrows){run(catalog()[rows[first_row+(y-80)/24]].id);running=0;}
             }
             if(!panel&&e.type==KeyPress){
                 KeySym k;char b[16];int len=XLookupString(&e.xkey,b,sizeof b,&k,NULL);size_t q=strlen(query);
                 if(k==XK_Escape)running=0;
                 else if(k==XK_Return&&nrows){run(catalog()[rows[selected]].id);running=0;}
+                else if(k==XK_Home)selected=0;
+                else if(k==XK_End&&nrows)selected=nrows-1;
+                else if(k==XK_Prior){selected-=visible_rows;if(selected<0)selected=0;}
+                else if(k==XK_Next&&nrows){selected+=visible_rows;if(selected>=nrows)selected=nrows-1;}
                 else if(k==XK_Up&&selected>0)selected--;
                 else if(k==XK_Down&&selected+1<nrows)selected++;
                 else if(k==XK_BackSpace&&q){query[q-1]=0;selected=0;}

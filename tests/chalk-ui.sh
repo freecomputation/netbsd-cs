@@ -9,3 +9,19 @@ sh -n libexec/cs-chalk-ui
 bash -n config/chalk/ledger.bashrc
 grep -Fq 'histappend' config/chalk/ledger.bashrc
 grep -Fq 'Ledger' config/WMRootMenu
+
+# Exercise real history persistence, not just configuration syntax.
+mkdir "$tmp/ledger-home"
+HOME="$tmp/ledger-home" bash --noprofile --norc -c '
+    source config/chalk/ledger.bashrc
+    set -o history
+    history -s "ledger-history-regression-unique"
+    _ledger_sync_history
+'
+test -f "$tmp/ledger-home/.netbsd-cs-ledger/history"
+grep -Fxq 'ledger-history-regression-unique' "$tmp/ledger-home/.netbsd-cs-ledger/history"
+HOME="$tmp/ledger-home" bash --noprofile --norc -c '
+    source config/chalk/ledger.bashrc
+    history -r "$HISTFILE"
+    history | grep -q ledger-history-regression-unique
+'

@@ -17,6 +17,10 @@ shopt -s histappend
 set -o emacs
 if [[ -n "${HISTFILE:-}" ]]; then
     _ledger_sync_history() { history -a; history -n; }
-    PROMPT_COMMAND+=("_ledger_sync_history")
+    # Preserve scalar and array forms of an existing Bash prompt hook.
+    case "$(declare -p PROMPT_COMMAND 2>/dev/null)" in
+        'declare -a '*) PROMPT_COMMAND+=("_ledger_sync_history");;
+        *) PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }_ledger_sync_history";;
+    esac
 fi
 PS1='\[\e[38;5;117m\]\u@\h\[\e[0m\]:\[\e[38;5;153m\]\w\[\e[0m\] \$ '

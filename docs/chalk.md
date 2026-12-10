@@ -120,3 +120,9 @@ applies decoration colors without modifying the wallpaper.
 Use csupdate desktop menu for a menu-only refresh that leaves the wallpaper
 and decorations unchanged. It retains the previous menu in
 ~/GNUstep/Defaults/WMRootMenu.before-chalk if a menu already exists.
+
+The launcher supports mouse-wheel scrolling, arrow keys, Page Up/Down, Home/End,
+Enter and Escape. Its visible rows track the selected application even on
+smaller displays. The panel excludes desktop windows, docks and clients that
+request exclusion from taskbars. The Ledger test suite writes a sample command
+to an isolated history file and reloads it in a second Bash process.
