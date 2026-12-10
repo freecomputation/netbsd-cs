@@ -29,7 +29,11 @@ csupdate resources          Print active research resource path
 csupdate desktop apply|restore  Opt-in Window Maker menu and theme (user)
 csupdate launch APP         Open an application or local resource (user)
 csupdate lab                Run local functional experiments
-csupdate browser dillo|lynx Install a script-free browser (root)
+csupdate browser dillo|lynx|firefox  Install selected browser (root)
+csupdate terminal           Install Xfce Terminal (root)
+csupdate network install    Install Wi-Fi manager (root)
+csupdate network status     Show network interfaces and routes
+csupdate network help       Show Wi-Fi manager configuration
 EOF
 }
 cmd=${1:-help}
@@ -115,11 +119,37 @@ lab) [ "$(id -u)" != 0 ] || { echo 'Run labs as your ordinary user.' >&2; exit 1
 browser)
     require_root
     [ "$#" -eq 2 ] || exit 2
-    case "$2" in dillo|lynx) ;; *) exit 2;; esac
+    case "$2" in dillo|lynx|firefox) ;; *) exit 2;; esac
     lock
     confirm "Install $2 from your configured pkgin repository?"
     pkgin update
     pkgin install "$2"
+    ;;
+terminal)
+    require_root
+    [ "$#" -eq 1 ] || exit 2
+    lock
+    confirm "Install Xfce Terminal from your configured pkgin repository?"
+    pkgin update
+    pkgin install xfce4-terminal
+    ;;
+network)
+    case "${2:-help}" in
+    install)
+        require_root
+        lock
+        confirm "Install wpa_gui without changing your network configuration?"
+        pkgin update
+        pkgin install wpa_gui
+        ;;
+    status)
+        ifconfig -l
+        netstat -rn
+        wpa_cli status || echo 'No accessible default WPA control socket.'
+        ;;
+    help) cat "$root/docs/network.md";;
+    *) usage >&2; exit 2;;
+    esac
     ;;
 *) usage >&2; exit 2;;
 esac

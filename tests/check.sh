@@ -38,4 +38,9 @@ python3 research/mathematics/numerics.py
 sh libexec/csupdate help | grep -q 'desktop apply|restore'
 sh libexec/csupdate help | grep -q 'browser dillo|lynx'
 grep -q 'no JavaScript' config/WMRootMenu
+sh libexec/csupdate help | grep -q 'network install'
+sh libexec/csupdate help | grep -q 'xfce4\|Xfce Terminal'
+grep -q 'https://chatgpt.com/' libexec/cs-app
+grep -q 'launch network' config/WMRootMenu
+sh libexec/csupdate network help | grep -q 'ctrl_interface'
 echo 'Host checks passed; no boot or offline installation validated.'

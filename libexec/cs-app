@@ -2,9 +2,28 @@
 set -eu
 root=$1; app=$2
 [ "$(id -u)" != 0 ] || { echo 'Launch as your normal user.' >&2; exit 1; }
-term() { exec xterm -bg '#151b20' -fg '#d8dfcf' -hold -e "$@"; }
+term() {
+    if command -v xfce4-terminal >/dev/null 2>&1; then
+        if [ "$#" -eq 0 ]; then exec xfce4-terminal; fi
+        exec xfce4-terminal --hold --execute "$@"
+    fi
+    if [ "$#" -eq 0 ]; then exec xterm -bg '#151b20' -fg '#d8dfcf'; fi
+    exec xterm -bg '#151b20' -fg '#d8dfcf' -hold -e "$@"
+}
+web() {
+    if command -v firefox >/dev/null 2>&1; then exec firefox "$@"; fi
+    term sh -c 'echo "Install Firefox as root: csupdate browser firefox"'
+}
 need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing command: $1; see csupdate help."; exit 1; }; }
 case "$app" in
+terminal) term;;
+manual) term man man;;
+top) term top;;
+firefox) web;;
+chatgpt) web https://chatgpt.com/;;
+network) if command -v wpa_gui >/dev/null 2>&1; then exec wpa_gui; else term sh -c 'echo "Install as root: csupdate network install"; echo "Then read csupdate network help"'; fi;;
+network-status) term /usr/local/bin/csupdate network status;;
+network-help) term more "$root/docs/network.md";;
 emacs) need emacs; exec emacs;;
 python) need python3.13; term python3.13;;
 lisp) need sbcl; term sbcl;;
@@ -16,7 +35,7 @@ pari) need gp; term gp;;
 handbook) term more "$root/research/handbook.md";;
 labs) term more "$root/research/README.md";;
 experiment) term /bin/sh "$root/libexec/cs-labs" "$root";;
-workspace) cd "$HOME/computation"; exec xterm -bg '#151b20' -fg '#d8dfcf';;
+workspace) cd "$HOME/computation"; term;;
 dillo) if command -v dillo >/dev/null; then exec dillo "$root/research/library.html"; else term sh -c 'echo "Dillo not installed. As root run csupdate browser dillo."'; fi;;
 lynx) if command -v lynx >/dev/null; then term lynx "$root/research/library.html"; else term sh -c 'echo "Lynx not installed. As root run csupdate browser lynx."'; fi;;
 doctor|check) term /usr/local/bin/csupdate "$app";;

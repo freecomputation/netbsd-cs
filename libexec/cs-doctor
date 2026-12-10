@@ -13,7 +13,7 @@ done
 for cmd in cc c++ git python3.13 rustc emacs sbcl ocaml z3 mpicc wmaker sqlite3 maxima octave gp; do
     if command -v "$cmd" >/dev/null 2>&1; then printf 'OK %s\n' "$cmd"; else printf 'Missing executable: %s\n' "$cmd"; rc=1; fi
 done
-for cmd in dillo lynx; do
-    if command -v "$cmd" >/dev/null 2>&1; then echo "Optional browser present: $cmd"; else echo "Optional browser absent: $cmd"; fi
+for cmd in dillo lynx firefox xfce4-terminal wpa_gui; do
+    if command -v "$cmd" >/dev/null 2>&1; then echo "Optional desktop tool present: $cmd"; else echo "Optional desktop tool absent: $cmd"; fi
 done
 exit "$rc"

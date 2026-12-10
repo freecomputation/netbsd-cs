@@ -43,7 +43,11 @@ Run `csupdate doctor` and `csupdate lab` to validate tools and examples.
 The offline handbook and laboratory catalogue are under `csupdate resources`.
 Dillo and Lynx are optional script-free browsers; as root run
 `csupdate browser dillo` or `csupdate browser lynx`. Neither is required
-for deployment. No JavaScript-dependent desktop or web components are included.
+for deployment. Optional Firefox provides a separate JavaScript-capable path for
+university sites, communication and ChatGPT. Xfce Terminal and wpa_gui are
+optional native desktop additions; install using `csupdate terminal` and
+`csupdate network install` as root. See [network setup](docs/network.md).
+The core desktop remains independent of JavaScript.
 This workstation preview awaits physical runtime verification.
 
 ## Libreboot compatibility

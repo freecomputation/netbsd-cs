@@ -71,5 +71,23 @@ Optional, from a root shell:
 Dillo is graphical and has no JavaScript implementation; Lynx is text-only and
 has no JavaScript engine. Package availability for NetBSD 11.1 is not guaranteed.
 The browsers are not part of core deployment and sites requiring JS may fail.
-No Firefox or Chromium is installed by these commands. No claim is made that
+Dillo and Lynx installation do not install Firefox or Chromium. No claim is made that
 all transitive dependencies of the general scientific toolchain lack JS code.
+
+## Optional compatibility tools
+
+As root, after upgrading:
+
+    /usr/local/bin/csupdate browser firefox
+    /usr/local/bin/csupdate terminal
+    /usr/local/bin/csupdate network install
+
+As your ordinary user, reapply the desktop menu with csupdate desktop apply.
+Firefox opens ordinary web pages including your existing ChatGPT account;
+there is no API key or custom account integration. Enter your organization's
+Chatto URL in Firefox; no server address or credentials are bundled.
+Compatibility and binary package availability require on-device testing.
+Use an up-to-date browser and do not disable TLS or browser security features.
+Xfce Terminal is preferred when present; xterm remains a fallback. The network
+manager uses the existing system wpa_supplicant and dhcpcd services, not a new
+network daemon. Read docs/network.md before changing any network settings.
