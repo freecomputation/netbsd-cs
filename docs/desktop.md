@@ -21,7 +21,8 @@ The bundled NetBSD-CS artwork is installed at
 `/usr/local/share/netbsd-cs/wallpaper.png`. New Window Maker profiles
 started with the supplied .xinitrc receive it automatically. Applying
 the Chalk style sets the same background on existing profiles; the
-image is scaled proportionally with a dark surround when needed.
+original PNG is scaled proportionally with smooth interpolation and a dark
+surround when needed.
 No network connection is needed. Existing users can run:
 
     csupdate desktop apply

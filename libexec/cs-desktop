@@ -25,6 +25,8 @@ apply)
     cat "$root/config/WMRootMenu" > "$tmp"
     mv -f "$tmp" "$menu"
     setstyle "$root/config/Chalk.style"
+    # Use the original PNG with smooth interpolation, including after login.
+    wmsetbg -u -a -S -b '#151821' /usr/local/share/netbsd-cs/wallpaper.png
     echo 'Desktop applied. Log out and back in if the root menu has not refreshed.'
     ;;
 restore)
