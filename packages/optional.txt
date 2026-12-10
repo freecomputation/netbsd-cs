@@ -1,0 +1,9 @@
+# Candidate additions; install selectively after repository validation.
+# Languages: python, rust, clang, ocaml, sbcl, gcc (versioned package names may apply).
+# Numerical: octave, pari, gmp, openblas.
+# Formal methods: z3.
+# Parallel computing: openmpi.
+# Systems: radare2, qemu.
+# Networks: nmap, wireshark.
+# Writing: pandoc, TeX Live packages.
+# Base NetBSD already provides many UNIX tools; avoid needless duplicates.

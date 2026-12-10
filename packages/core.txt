@@ -1,0 +1,11 @@
+# Candidate pkgsrc binary package stems; validate against target repository.
+git
+gmake
+cmake
+nasm
+emacs
+windowmaker
+lua
+guile
+maxima
+graphviz
