@@ -9,6 +9,17 @@ menu="$dir/WMRootMenu"
 backup="$HOME/.netbsd-cs-desktop-backup"
 [ -d "$dir" ] || { echo 'Start Window Maker first.' >&2; exit 1; }
 case "$2" in
+menu)
+    # Preserve a separate menu-only backup; do not invoke setstyle or change wallpaper.
+    if [ ! -e "$dir/WMRootMenu.before-chalk" ] && [ ! -L "$dir/WMRootMenu.before-chalk" ] && [ -f "$menu" ]; then
+        cp -P "$menu" "$dir/WMRootMenu.before-chalk"
+    fi
+    tmp=$(mktemp "$dir/.cs-menu.XXXXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    cat "$root/config/WMRootMenu" > "$tmp"
+    mv -f "$tmp" "$menu"
+    echo 'Chalk menu updated; wallpaper and window styling unchanged.'
+    ;;
 apply)
     if [ ! -d "$backup" ]; then
         mkdir "$backup"
@@ -44,5 +55,5 @@ restore)
     setstyle "$backup/style"
     echo 'Desktop restored. Log out and back in to refresh the menu.'
     ;;
-*) echo 'Usage: csupdate desktop apply|restore' >&2; exit 2;;
+*) echo 'Usage: csupdate desktop apply|restore|menu' >&2; exit 2;;
 esac

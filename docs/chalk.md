@@ -99,10 +99,10 @@ panel, searchable launcher and settings interface into ~/.netbsd-cs-chalk/ui.
 The panel starts on the next Chalk login after re-running csupdate chalk enable
 (which refreshes the saved session wrapper). Start it manually via csupdate panel
 for a live test. Remove ~/.netbsd-cs-chalk/ui-enabled to disable autostart.
-The panel uses EWMH client lists and activation messages, includes a clock and
+The panel uses EWMH client lists and activation messages, includes an interface-up indicator (not an internet connectivity test), clock and
 load average, and reserves screen space on compatible window managers.
 The launcher searches a fixed application catalog; settings open existing
-reviewed tools. Battery and link status, full configuration editing, multihead
+reviewed tools. Battery status, full configuration editing, multihead
 layout and replacing WPrefs remain future work.
 
 Ledger is the NetBSD-CS terminal front end, using the native XTerm engine and
@@ -116,3 +116,7 @@ rewritten. The rescue XTerm remains available. No shell history is retroactively
 reconstructed. The new Chalk branding appears after csupdate chalk build and
 csupdate chalk enable, followed by logout/login. csupdate chalk appearance
 applies decoration colors without modifying the wallpaper.
+
+Use csupdate desktop menu for a menu-only refresh that leaves the wallpaper
+and decorations unchanged. It retains the previous menu in
+~/GNUstep/Defaults/WMRootMenu.before-chalk if a menu already exists.

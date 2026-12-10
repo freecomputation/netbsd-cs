@@ -28,6 +28,7 @@ csupdate doctor             Check installed tools and hardware
 csupdate init               Initialize your own workspace without overwriting files
 csupdate resources          Print active research resource path
 csupdate desktop apply|restore  Opt-in Window Maker menu and theme (user)
+csupdate desktop menu       Refresh only the Chalk application menu (user)
 csupdate desktop install    Install optional taskbar and file manager (root)
 csupdate controls apply|safe|restore  Window Maker interaction settings (user)
 csupdate graphics           Read-only display and driver diagnostics
@@ -140,7 +141,7 @@ desktop)
         pkgin update
         pkgin install tint2 pcmanfm
         ;;
-    apply|restore) exec sh "$root/libexec/cs-desktop" "$root" "$2";;
+    apply|restore|menu) exec sh "$root/libexec/cs-desktop" "$root" "$2";;
     *) exit 2;;
     esac
     ;;

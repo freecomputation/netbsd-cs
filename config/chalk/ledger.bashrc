@@ -15,8 +15,7 @@ else
 fi
 shopt -s histappend
 set -o emacs
-if [[ -n "$HISTFILE" ]]; then
-    history -r "$HISTFILE"
+if [[ -n "${HISTFILE:-}" ]]; then
     _ledger_sync_history() { history -a; history -n; }
     PROMPT_COMMAND+=("_ledger_sync_history")
 fi

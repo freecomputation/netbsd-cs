@@ -6,6 +6,8 @@
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
 #include <sys/select.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -83,6 +85,18 @@ static void activate(Window w) {
     e.xclient.data.l[0]=2;e.xclient.data.l[1]=CurrentTime;
     XSendEvent(d,root,False,SubstructureRedirectMask|SubstructureNotifyMask,&e);
 }
+static int link_up(void) {
+    struct ifaddrs *all=NULL;
+    int up=0;
+    if(getifaddrs(&all)!=0)return 0;
+    for(struct ifaddrs *p=all;p;p=p->ifa_next) {
+        unsigned int flags=p->ifa_flags;
+        if(p->ifa_addr && !(flags&IFF_LOOPBACK) && (flags&IFF_UP) && (flags&IFF_RUNNING) &&
+            (p->ifa_addr->sa_family==AF_INET || p->ifa_addr->sa_family==AF_INET6)) {up=1;break;}
+    }
+    freeifaddrs(all);
+    return up;
+}
 static void draw_panel(void) {
     unsigned long n=0; int fmt=0;
     unsigned char *p=property(root,atom("_NET_CLIENT_LIST"),XA_WINDOW,&n,&fmt);
@@ -91,7 +105,7 @@ static void draw_panel(void) {
     rect(0,0,width,height,bg);
     rect(0,0,100,height,accent); label(12,22,"CHALK",fg);
     label(112,22,"Ledger",fg);label(183,22,"Settings",fg);
-    int x=264, end=width-180;ntasks=0;
+    int x=264, end=width-225;ntasks=0;
     if(p&&fmt==32) {
         Window *list=(Window *)p;
         for(unsigned long i=0;i<n&&ntasks<32&&x+72<end;i++) {
@@ -109,8 +123,8 @@ static void draw_panel(void) {
     time_t now=time(NULL);struct tm *t=localtime(&now);char clock[32]="--:--";
     if(t)strftime(clock,sizeof clock,"%H:%M",t);
     double load=0; (void)getloadavg(&load,1);
-    char status[64];snprintf(status,sizeof status,"load %.2f   %s",load,clock);
-    label(width-168,22,status,fg);XFlush(d);
+    char status[64];snprintf(status,sizeof status,"%s  load %.2f  %s",link_up()?"LINK":"OFF",load,clock);
+    label(width-215,22,status,fg);XFlush(d);
 }
 static int match(const char *s,const char *q) {
     size_t n=strlen(q);if(!n)return 1;
