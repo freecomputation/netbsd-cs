@@ -16,7 +16,7 @@ cp -R research /usr/local/share/netbsd-cs/
 for d in algorithms architecture operating-systems languages mathematics formal-methods parallel-computing networking cryptography papers; do
     mkdir -p "/etc/skel/computation/$d"
 done
-for cmd in cc git gmake cmake nasm emacs wmaker maxima python3.13 ocaml sbcl rustc octave mpicc dot nmap sqlite3; do command -v "$cmd" >/dev/null || exit 1; done
+for cmd in cc git gmake cmake nasm emacs wmaker maxima python3.13 lua5.4 ocaml sbcl rustc octave mpicc dot nmap sqlite3; do command -v "$cmd" >/dev/null || exit 1; done
 printf '%s\n' 'int main(void) { return 0; }' > /var/tmp/netbsd-cs/smoke.c
 cc -o /var/tmp/netbsd-cs/smoke /var/tmp/netbsd-cs/smoke.c
 /var/tmp/netbsd-cs/smoke

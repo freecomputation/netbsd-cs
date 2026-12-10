@@ -30,11 +30,9 @@ jobs:
           mem: '4096'
           cpu: '2'
           copyback: true
-          prepare: |
-            export PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All
-            command -v pkgin >/dev/null || pkg_add pkgin
           run: |
-            sh build/offline-bundle.sh --disposable-vm "$PWD/bundle"
+            sh build/prepare-vm.sh
+            sh build/offline-bundle.sh --disposable-vm "$PWD/bundle" || { cat /var/db/pkgin/pkg_install-err.log 2>/dev/null || true; exit 1; }
             test -s bundle/SHA256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

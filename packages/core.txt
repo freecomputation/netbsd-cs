@@ -6,7 +6,7 @@ cmake
 nasm
 emacs
 windowmaker
-lua
+lua54
 guile30
 python313
 ocaml

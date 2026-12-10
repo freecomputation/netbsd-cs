@@ -21,7 +21,27 @@ set -- $(awk '!/^#/ && NF {print $1}' "$root/packages/core.txt")
 pkgin -y install "$@"
 # Explicitly verify every requested stem resolved; a partial install is not a bundle.
 for stem do pkg_info -e "$stem-[0-9]*" >/dev/null || exit 1; done
-pkg_info -a -q | LC_ALL=C sort > "$out/packages.lock"
+# Resolve only the required closure, not unrelated preinstalled CI utilities.
+# pkg_info -n emits dependency patterns; match each against the installed DB.
+queue="$out/queue"
+: > "$queue"
+for stem do pkg_info -e "$stem-[0-9]*" >> "$queue"; done
+: > "$out/packages.lock"
+while [ -s "$queue" ]; do
+    p=$(sed -n '1p' "$queue")
+    sed '1d' "$queue" > "$queue.next"
+    mv "$queue.next" "$queue"
+    case "$p" in ''|*[!A-Za-z0-9._+-]*) exit 1;; esac
+    if grep -Fxq "$p" "$out/packages.lock"; then continue; fi
+    printf '%s\n' "$p" >> "$out/packages.lock"
+    pkg_info -q -n "$p" > "$out/deps"
+    while IFS= read -r dep; do
+        [ -n "$dep" ] || continue
+        pkg_info -e "$dep" >> "$queue"
+    done < "$out/deps"
+done
+LC_ALL=C sort -o "$out/packages.lock" "$out/packages.lock"
+rm -f "$queue" "$out/deps"
 [ -s "$out/packages.lock" ]
 while IFS= read -r p; do
     case "$p" in ''|*[!A-Za-z0-9._+-]*) exit 1;; esac
