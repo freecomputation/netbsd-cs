@@ -27,6 +27,10 @@ Then as your normal user:
 
 This is the interim provisioning route, not a preconfigured installer. The apply command requires networking and an available binary package repository. No package installation is forced by default.
 
+## Libreboot compatibility
+
+Read [the X200 boot contract](docs/libreboot.md). We retain the firmware GRUB menu and target its SeaBIOS handoff, not direct BSD kernel boot from bare-metal GRUB. See [offline bundle prototype](docs/offline.md) for package preparation.
+
 ## Image work
 
 [Build design](docs/image.md) describes the planned offline media. The upstream build wrapper generates **stock** media from a supplied NetBSD source checkout; it does not yet embed the workstation.

@@ -1,0 +1,32 @@
+#!/bin/sh
+# Run only in a disposable clean NetBSD VM.
+set -eu
+umask 022
+[ "$#" -eq 2 ] && [ "$1" = --disposable-vm ] || { echo 'usage: offline-bundle.sh --disposable-vm /absolute/new-directory' >&2; exit 2; }
+case "$2" in /*) ;; *) exit 2;; esac
+[ "$(uname -s)" = NetBSD ] && [ "$(uname -m)" = amd64 ] && [ "$(id -u)" = 0 ] || exit 1
+case "$(uname -r)" in 11.1|11.1_*) ;; *) exit 1;; esac
+export PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/usr/sbin:/bin:/sbin
+command -v pkgin >/dev/null
+root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
+out=$2
+mkdir "$out"
+mkdir "$out/All"
+repo=${PKG_REPOSITORY:-https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/amd64/11.1/All}
+case "$repo" in https://*) ;; *) exit 1;; esac
+repo=${repo%/}
+printf '%s\n' "$repo" > /usr/pkg/etc/pkgin/repositories.conf
+pkgin update
+set -- $(awk '!/^#/ && NF {print $1}' "$root/packages/core.txt")
+pkgin -y install "$@"
+pkg_info -a -q | LC_ALL=C sort > "$out/packages.lock"
+[ -s "$out/packages.lock" ]
+while IFS= read -r p; do
+    case "$p" in ''|*[!A-Za-z0-9._+-]*) exit 1;; esac
+    ftp -o "$out/All/$p.tgz" "$repo/$p.tgz"
+done < "$out/packages.lock"
+cp "$root/scripts/install-offline.sh" "$root/scripts/workspace.sh" "$root/LICENSE" "$out/"
+printf '%s\n' "$repo" > "$out/repository.txt"
+uname -a > "$out/build-host.txt"
+(cd "$out"; export LC_ALL=C; for p in All/*.tgz packages.lock install-offline.sh workspace.sh LICENSE repository.txt build-host.txt; do cksum -a SHA256 "$p" || exit 1; done > SHA256)
+echo "Candidate offline bundle: $out"
