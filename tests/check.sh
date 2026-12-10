@@ -55,4 +55,9 @@ if [ "$(uname -s)" != NetBSD ] || [ "$(id -u)" = 0 ]; then
 fi
 sh libexec/csupdate chalk help | grep -q 'GPL-2.0-or-later'
 test -s config/chalk/0001-interaction.patch
+mkdir "$tmp/pari-path"
+printf '#!/bin/sh\nexit 0\n' > "$tmp/pari-path/gp-2.15"
+chmod +x "$tmp/pari-path/gp-2.15"
+[ "$(PATH="$tmp/pari-path" /bin/sh libexec/cs-pari resolve)" = "$tmp/pari-path/gp-2.15" ]
+if PATH="$tmp/empty" /bin/sh libexec/cs-pari resolve; then exit 1; fi
 echo 'Host checks passed; no boot or offline installation validated.'

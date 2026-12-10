@@ -1,0 +1,11 @@
+#!/bin/sh
+# Resolve pkgsrc's versioned GP binary, or an unversioned upstream install.
+set -eu
+[ "${1:-}" = resolve ] || exit 2
+for cmd in gp gp-2.15; do
+    if path=$(command -v "$cmd"); then
+        printf '%s\n' "$path"
+        exit 0
+    fi
+done
+exit 1

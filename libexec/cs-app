@@ -35,7 +35,7 @@ scheme) if command -v guile >/dev/null; then term guile; else need guile3.0; ter
 ocaml) need ocaml; term ocaml;;
 maxima) need maxima; term maxima;;
 octave) need octave; term octave --no-gui;;
-pari) need gp; term gp;;
+pari) gp_cmd=$(sh "$root/libexec/cs-pari" resolve) || { echo 'PARI/GP executable not found.' >&2; exit 1; }; term "$gp_cmd";;
 handbook) term more "$root/research/handbook.md";;
 labs) term more "$root/research/README.md";;
 experiment) term /bin/sh "$root/libexec/cs-labs" "$root";;

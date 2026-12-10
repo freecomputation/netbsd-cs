@@ -15,4 +15,7 @@ python3.13 "$root/research/mathematics/numerics.py"
 echo 'PASS SMT invariant'
 [ "$(sqlite3 :memory: < "$root/research/languages/query.sql")" = 6 ]
 echo 'PASS SQL aggregation'
+gp_cmd=$(sh "$root/libexec/cs-pari" resolve)
+[ "$(printf '2+2\n' | "$gp_cmd" -fq)" = 4 ]
+echo 'PASS PARI/GP arithmetic'
 echo 'Core experiments passed. MPI multi-process and interactive GUI tools require separate testing.'
