@@ -1,0 +1,87 @@
+name: Candidate image
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'build/**'
+      - 'packages/**'
+      - 'scripts/**'
+      - 'config/**'
+      - 'research/**'
+      - '.github/workflows/candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: candidate-image
+  cancel-in-progress: true
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d
+        with:
+          release: '11.1'
+          arch: x86_64
+          mem: '4096'
+          cpu: '2'
+          copyback: true
+          prepare: |
+            export PKG_PATH=https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All
+            command -v pkgin >/dev/null || pkg_add pkgin
+          run: |
+            sh build/offline-bundle.sh --disposable-vm "$PWD/bundle"
+            test -s bundle/SHA256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: offline-bundle
+          path: bundle/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  image:
+    needs: bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: offline-bundle
+          path: bundle
+      - name: Prepare cross-build host
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex zlib1g-dev libncurses-dev texinfo
+          df -h
+      - name: Fetch checksum-pinned release sources
+        run: sh build/fetch-source.sh "$PWD/source"
+      - name: Build integrated BIOS installer
+        env:
+          JOBS: '4'
+          IMAGE_MB: '12288'
+        run: sh build/integrated-media.sh "$PWD/source/usr/src" "$PWD/bundle" "$PWD/out"
+      - name: Stage candidate
+        run: |
+          mkdir candidate
+          image=$(find out/release -name '*amd64-bios-install.img.gz' -print -quit)
+          test -n "$image"
+          cp "$image" candidate/NetBSD-CS-11.1-amd64-bios-candidate.img.gz
+          cp bundle/packages.lock candidate/
+          cd candidate
+          gzip -t *.img.gz
+          sha512sum *.img.gz packages.lock > SHA512
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: netbsd-cs-UNTESTED-candidate
+          path: candidate/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

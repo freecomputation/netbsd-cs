@@ -12,13 +12,15 @@ root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 out=$2
 mkdir "$out"
 mkdir "$out/All"
-repo=${PKG_REPOSITORY:-https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/amd64/11.1/All}
+repo=${PKG_REPOSITORY:-https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All}
 case "$repo" in https://*) ;; *) exit 1;; esac
 repo=${repo%/}
 printf '%s\n' "$repo" > /usr/pkg/etc/pkgin/repositories.conf
 pkgin update
 set -- $(awk '!/^#/ && NF {print $1}' "$root/packages/core.txt")
 pkgin -y install "$@"
+# Explicitly verify every requested stem resolved; a partial install is not a bundle.
+for stem do pkg_info -e "$stem-[0-9]*" >/dev/null || exit 1; done
 pkg_info -a -q | LC_ALL=C sort > "$out/packages.lock"
 [ -s "$out/packages.lock" ]
 while IFS= read -r p; do

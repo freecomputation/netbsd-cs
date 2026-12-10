@@ -6,7 +6,8 @@ src=$(CDPATH= cd "$1" && pwd)
 bundle=$(CDPATH= cd "$2" && pwd)
 [ -f "$src/build.sh" ] && [ -s "$bundle/packages.lock" ] && [ -s "$bundle/SHA256" ] || exit 1
 case "$src:$bundle:$3:$root" in *[[:space:]]*) echo 'Whitespace in build paths unsupported' >&2; exit 2;; esac
-size=${IMAGE_MB:-8192}
+xsrc=$(CDPATH= cd "$src/../xsrc" && pwd)
+size=${IMAGE_MB:-12288}
 case "$size" in ''|*[!0-9]*) exit 2;; esac
 [ "$size" -ge 4096 ] || exit 2
 mkdir "$3"
@@ -20,9 +21,9 @@ cp "$root/scripts/finish-install.sh" "$out/staging/"
 cp -R "$root/config" "$root/research" "$out/staging/"
 (cd "$out/staging"; tar -cf "$out/bundle.tar" .)
 cd "$src"
-./build.sh -U -u -m amd64 -j "${JOBS:-2}" -O "$out/obj" -R "$out/release" -V INSTIMAGEMB="$size" tools release
+./build.sh -U -u -x -X "$xsrc" -m amd64 -j "${JOBS:-2}" -O "$out/obj" -R "$out/release" -V INSTIMAGEMB="$size" tools release
 [ -d "$out/release/amd64/binary/sets" ]
 cp "$out/bundle.tar" "$out/release/amd64/netbsd-cs-bundle.tar"
-./build.sh -U -u -m amd64 -j "${JOBS:-2}" -O "$out/obj" -R "$out/release" -V INSTIMAGEMB="$size" install-image
+./build.sh -U -u -x -X "$xsrc" -m amd64 -j "${JOBS:-2}" -O "$out/obj" -R "$out/release" -V INSTIMAGEMB="$size" install-image
 find "$out/release" -name '*amd64-bios-install.img.gz' -print
 echo 'Candidate only; execute all release gates before redistribution.'

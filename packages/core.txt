@@ -1,4 +1,5 @@
-# Candidate pkgsrc binary package stems; validate against target repository.
+# Required candidate package stems. Build fails if any cannot be resolved.
+pkgin
 git
 gmake
 cmake
@@ -6,6 +7,16 @@ nasm
 emacs
 windowmaker
 lua
-guile
+guile30
+python313
+ocaml
+sbcl
+rust
 maxima
+octave
+pari
+z3
+openmpi
 graphviz
+nmap
+sqlite3

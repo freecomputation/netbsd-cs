@@ -16,10 +16,12 @@ cp -R research /usr/local/share/netbsd-cs/
 for d in algorithms architecture operating-systems languages mathematics formal-methods parallel-computing networking cryptography papers; do
     mkdir -p "/etc/skel/computation/$d"
 done
-for cmd in cc git gmake cmake nasm emacs wmaker maxima guile; do command -v "$cmd" >/dev/null || exit 1; done
+for cmd in cc git gmake cmake nasm emacs wmaker maxima python3.13 ocaml sbcl rustc octave mpicc dot nmap sqlite3; do command -v "$cmd" >/dev/null || exit 1; done
 printf '%s\n' 'int main(void) { return 0; }' > /var/tmp/netbsd-cs/smoke.c
 cc -o /var/tmp/netbsd-cs/smoke /var/tmp/netbsd-cs/smoke.c
 /var/tmp/netbsd-cs/smoke
+python3.13 -c 'assert sum(range(10)) == 45'
+rustc --version
 mkdir -p /var/db/netbsd-cs
 cp packages.lock /var/db/netbsd-cs/packages.lock
 printf '%s\n' 'offline workstation installation complete' > /var/db/netbsd-cs/status
