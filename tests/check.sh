@@ -8,4 +8,13 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 if sh build/fetch-installer.sh invalid "$tmp/no-download"; then exit 1; fi
 [ ! -e "$tmp/no-download" ]
+mkdir -p "$tmp/src/usr.sbin/sysinst"
+printf 'void do_install(void) {\n\troot_pw_setup();\n}\n' > "$tmp/src/usr.sbin/sysinst/install.c"
+python3 build/patch-sysinst.py "$tmp/src"
+python3 build/patch-sysinst.py "$tmp/src"
+[ "$(grep -c 'End NetBSD-CS hook' "$tmp/src/usr.sbin/sysinst/install.c")" -eq 1 ]
+printf 'unexpected source\n' > "$tmp/src/usr.sbin/sysinst/install.c"
+if python3 build/patch-sysinst.py "$tmp/src"; then exit 1; fi
+cc -std=c99 -Wall -Wextra -Werror research/algorithms/insertion.c -o "$tmp/insertion"
+[ "$("$tmp/insertion")" = '1 2 3 4 5' ]
 echo 'Host checks passed; no boot or offline installation validated.'

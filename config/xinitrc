@@ -1,0 +1,3 @@
+#!/bin/sh
+xsetroot -solid '#28343b'
+exec /usr/pkg/bin/wmaker

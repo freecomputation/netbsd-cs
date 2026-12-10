@@ -31,6 +31,10 @@ This is the interim provisioning route, not a preconfigured installer. The apply
 
 Read [the X200 boot contract](docs/libreboot.md). We retain the firmware GRUB menu and target its SeaBIOS handoff, not direct BSD kernel boot from bare-metal GRUB. See [offline bundle prototype](docs/offline.md) for package preparation.
 
+## Integrated installation (development)
+
+The [integrated image builder](docs/integrated.md) is the intended release path. It embeds the offline package closure into the BIOS installer and runs workstation setup within sysinst before installation completion. The ordinary provisioning commands above are developer fallbacks only, not the supported final experience. No final image has passed validation yet.
+
 ## Image work
 
 [Build design](docs/image.md) describes the planned offline media. The upstream build wrapper generates **stock** media from a supplied NetBSD source checkout; it does not yet embed the workstation.

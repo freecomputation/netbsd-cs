@@ -13,6 +13,8 @@ Target release: NetBSD 11.1 amd64 (November 2, 2026). Preserve a BIOS boot path 
 - [ ] Test on physical X200 including WLAN and suspend.
 - [ ] Publish checksummed artifacts, license notices, software manifest and known limitations.
 
+The integrated path is documented in [integrated.md](integrated.md). A source-level sysinst hook and build wrapper now exist; this is still unvalidated. Do not mark the offline milestone complete until the image has passed a disconnected installation.
+
 The wrapper in build/upstream-media.sh is a starting point for stock media only. Run it on a supported build host with an authenticated, explicitly chosen NetBSD source tree; do not mistake its output for the customized product.
 
 Upstream reference: https://netbsd.org/docs/guide/en/chap-inst-media.html
