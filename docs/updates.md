@@ -91,3 +91,15 @@ Use an up-to-date browser and do not disable TLS or browser security features.
 Xfce Terminal is preferred when present; xterm remains a fallback. The network
 manager uses the existing system wpa_supplicant and dhcpcd services, not a new
 network daemon. Read docs/network.md before changing any network settings.
+
+## Short updates and desktop conventions
+
+As root, csupdate upgrade now fetches main, shows the exact commit, commit log
+and changed-file summary, and asks for explicit approval. The full SHA and
+--signed forms remain supported. No unattended updates or signature bypass.
+For an old updater that requires a hash, refresh the existing Git checkout as
+your normal user, review it, then use sh install.sh --apply as root in that
+checkout. Alternatively pass the verified full hash once.
+
+The desktop stays Window Maker. See docs/desktop.md for the optional panel,
+file manager, keyboard controls, display diagnostics and rollback procedures.

@@ -16,6 +16,10 @@ web() {
 }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing command: $1; see csupdate help."; exit 1; }; }
 case "$app" in
+files) if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$HOME"; else term sh -c 'echo "Install as root: csupdate desktop install"'; fi;;
+panel) exec /usr/local/bin/csupdate panel;;
+graphics) term /usr/local/bin/csupdate graphics;;
+controls) term more "$root/docs/desktop.md";;
 terminal) term;;
 manual) term man man;;
 top) term top;;

@@ -48,6 +48,9 @@ university sites, communication and ChatGPT. Xfce Terminal and wpa_gui are
 optional native desktop additions; install using `csupdate terminal` and
 `csupdate network install` as root. See [network setup](docs/network.md).
 The core desktop remains independent of JavaScript.
+The desktop remains Window Maker, with a native optional taskbar, file manager,
+keyboard resize controls and reversible settings. See [desktop conventions](docs/desktop.md).
+For convenient updates use `csupdate upgrade` as root and review the displayed revision.
 This workstation preview awaits physical runtime verification.
 
 ## Libreboot compatibility

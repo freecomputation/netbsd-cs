@@ -17,6 +17,7 @@ usage() {
     cat <<'EOF'
 csupdate status             Installed revision and OS
 csupdate check              Compare with remote main (development channel)
+csupdate upgrade            Review and install latest main (root)
 csupdate upgrade REV        Install explicitly reviewed full commit SHA (root)
 csupdate upgrade --signed   Verify remote main against local SSH signer policy (root)
 csupdate packages           Refresh and upgrade pkgsrc packages (root)
@@ -27,6 +28,10 @@ csupdate doctor             Check installed tools and hardware
 csupdate init               Initialize your own workspace without overwriting files
 csupdate resources          Print active research resource path
 csupdate desktop apply|restore  Opt-in Window Maker menu and theme (user)
+csupdate desktop install    Install optional taskbar and file manager (root)
+csupdate controls apply|safe|restore  Window Maker interaction settings (user)
+csupdate graphics           Read-only display and driver diagnostics
+csupdate panel              Start optional NetBSD-CS taskbar (user)
 csupdate launch APP         Open an application or local resource (user)
 csupdate lab                Run local functional experiments
 csupdate browser dillo|lynx|firefox  Install selected browser (root)
@@ -51,10 +56,10 @@ check)
     ;;
 upgrade)
     require_root
-    [ "$#" -eq 2 ] || { usage; exit 2; }
-    requested=$2
+    [ "$#" -le 2 ] || { usage; exit 2; }
+    requested=${2:-latest}
     installed=$(current)
-    [ "$requested" = --signed ] || valid_rev "$requested" || { echo 'Supply reviewed full SHA or --signed.' >&2; exit 2; }
+    [ "$requested" = latest ] || [ "$requested" = --signed ] || valid_rev "$requested" || { echo 'Supply reviewed full SHA or --signed.' >&2; exit 2; }
     umask 077
     temp=$(mktemp -d)
     trap 'rm -rf "$temp"' EXIT
@@ -72,11 +77,16 @@ upgrade)
         git -C "$temp/git" -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$policy" verify-commit "$latest"
         requested=$latest
     fi
+    if [ "$requested" = latest ]; then requested=$latest; fi
     git -C "$temp/git" cat-file -e "$requested^{commit}"
     git -C "$temp/git" merge-base --is-ancestor "$requested" "$latest"
     git -C "$temp/git" merge-base --is-ancestor "$installed" "$requested" || { echo 'Non-forward update refused; use rollback for local revisions.' >&2; exit 1; }
     [ "$requested" != "$installed" ] || { echo 'Already current.'; exit 0; }
     git -C "$temp/git" show --no-patch --format=fuller "$requested"
+    printf 'Review: https://github.com/freecomputation/netbsd-cs/commit/%s\n' "$requested"
+    git -C "$temp/git" log --oneline "$installed..$requested"
+    git -C "$temp/git" diff --stat "$installed" "$requested"
+    echo 'Unsigned development updates require your explicit trust and review.'
     confirm "Apply revision $requested and install any newly required packages?"
     mkdir "$temp/source"
     git -C "$temp/git" archive --format=tar "$requested" > "$temp/source.tar"
@@ -113,7 +123,22 @@ rollback)
     mv -f "$state/lock/current" "$state/current"
     ;;
 doctor) exec sh "$root/libexec/cs-doctor" "$root";;
-desktop) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-desktop" "$root" "$2";;
+desktop)
+    [ "$#" -eq 2 ] || exit 2
+    case "$2" in
+    install)
+        require_root; lock
+        confirm 'Install tint2 and standalone PCManFM file manager?'
+        pkgin update
+        pkgin install tint2 pcmanfm
+        ;;
+    apply|restore) exec sh "$root/libexec/cs-desktop" "$root" "$2";;
+    *) exit 2;;
+    esac
+    ;;
+controls) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-controls" "$2";;
+graphics) exec sh "$root/libexec/cs-graphics";;
+panel) exec sh "$root/libexec/cs-panel" "$root" start;;
 launch) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-app" "$root" "$2";;
 lab) [ "$(id -u)" != 0 ] || { echo 'Run labs as your ordinary user.' >&2; exit 1; }; exec sh "$root/libexec/cs-labs" "$root";;
 browser)

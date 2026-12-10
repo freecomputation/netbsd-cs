@@ -43,4 +43,9 @@ sh libexec/csupdate help | grep -q 'xfce4\|Xfce Terminal'
 grep -q 'https://chatgpt.com/' libexec/cs-app
 grep -q 'launch network' config/WMRootMenu
 sh libexec/csupdate network help | grep -q 'ctrl_interface'
+sh libexec/csupdate help | grep -q 'csupdate upgrade            '
+sh libexec/csupdate help | grep -q 'controls apply|safe|restore'
+grep -q 'WindowTitleMinHeight 26' libexec/cs-controls
+grep -q 'launch files' config/WMRootMenu
+grep -q 'panel_items = TSC' config/tint2rc
 echo 'Host checks passed; no boot or offline installation validated.'

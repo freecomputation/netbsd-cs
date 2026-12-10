@@ -1,0 +1,43 @@
+#!/bin/sh
+set -eu
+[ "$(id -u)" != 0 ] || { echo 'Run as your regular user.' >&2; exit 1; }
+umask 077
+dir="$HOME/GNUstep/Defaults"
+file="$dir/WindowMaker"
+backup="$HOME/.netbsd-cs-controls-backup"
+[ -f "$file" ] && [ ! -L "$file" ] || { echo 'Log in to Window Maker first.' >&2; exit 1; }
+case "$1" in
+apply|safe)
+    command -v wdwrite >/dev/null
+    if [ ! -e "$backup" ]; then
+        (set -C; cat "$file" > "$backup")
+    fi
+    [ -s "$backup" ] && [ ! -L "$backup" ] || exit 1
+    wdwrite WindowMaker FocusMode manual
+    wdwrite WindowMaker DoubleClickTime 350
+    wdwrite WindowMaker WindowTitleMinHeight 26
+    wdwrite WindowMaker WindowTitleMaxHeight 32
+    wdwrite WindowMaker WindowTitleBalloons YES
+    wdwrite WindowMaker MaximizeKey 'Mod1+F10'
+    wdwrite WindowMaker MoveResizeKey 'Mod1+F8'
+    wdwrite WindowMaker CloseKey 'Mod1+F4'
+    wdwrite WindowMaker OpaqueMove YES
+    if [ "$1" = safe ]; then
+        wdwrite WindowMaker OpaqueMove NO
+        wdwrite WindowMaker OpaqueResize NO
+    else
+        wdwrite WindowMaker OpaqueResize YES
+    fi
+    echo 'Controls written. Use Restart Window Maker from the menu, or log out and in.'
+    echo 'Alt+F10 maximize; Alt+F8 keyboard move/resize; Alt+F4 close.'
+    ;;
+restore)
+    [ -s "$backup" ] && [ ! -L "$backup" ] || { echo 'No saved controls.'; exit 1; }
+    tmp=$(mktemp "$dir/.cs-controls.XXXXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    cat "$backup" > "$tmp"
+    mv -f "$tmp" "$file"
+    echo 'Original settings restored. Restart Window Maker.'
+    ;;
+*) exit 2;;
+esac

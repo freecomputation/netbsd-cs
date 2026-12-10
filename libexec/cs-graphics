@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/X11R7/bin:$PATH
+echo '--- System ---'
+uname -a
+echo '--- Graphics devices ---'
+if command -v pcictl >/dev/null 2>&1; then pcictl pci0 list 2>/dev/null | grep -Ei 'display|vga|graphics' || :; fi
+dmesg 2>/dev/null | grep -Ei 'drm|i915|inteldrm|radeon|nouveau|gpu' | tail -50 || :
+echo '--- Xorg driver and warnings ---'
+for log in /var/log/Xorg.0.log "$HOME/.local/share/xorg/Xorg.0.log"; do
+    if [ -r "$log" ]; then
+        printf '%s\n' "$log"
+        grep -Ei '[(](EE|WW)[)]|modeset|intel[(]|glamor|DRI[23]|GPU|acceleration' "$log" | tail -80 || :
+    fi
+done
+echo '--- Display ---'
+if command -v xrandr >/dev/null 2>&1; then xrandr --query 2>&1 || :; fi
+echo '--- X input devices ---'
+if command -v xinput >/dev/null 2>&1; then xinput list 2>&1 || :; fi
+echo 'No driver, Xorg, kernel, network or firmware settings were changed.'
