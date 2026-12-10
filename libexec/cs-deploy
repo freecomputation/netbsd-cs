@@ -22,7 +22,7 @@ done
 # Serialise changes, including package operations initiated by deployment.
 mkdir "$state/lock" || { echo 'Another operation is active; check lock.' >&2; exit 1; }
 tmp=
-trap 'if [ -n "$tmp" ]; then rm -rf "$tmp"; fi; rm -f "$state/lock/wallpaper.png"; rmdir "$state/lock"' EXIT
+trap 'if [ -n "$tmp" ]; then rm -rf "$tmp"; fi; rmdir "$state/lock"' EXIT
 trap 'exit 1' HUP INT TERM
 for p in "$state/current" "$state/previous" /usr/local/bin/csupdate; do [ ! -L "$p" ] || exit 1; done
 if [ -e /usr/local/bin/csupdate ]; then
@@ -64,15 +64,6 @@ if [ ! -e "$state/revisions/$rev" ]; then
 else
     [ -d "$state/revisions/$rev" ] && [ ! -L "$state/revisions/$rev" ] || exit 1
 fi
-# Install the shared artwork at a stable path used by Window Maker preferences.
-# Never follow an existing wallpaper symlink or overwrite a directory.
-wallpaper=/usr/local/share/netbsd-cs/wallpaper.png
-[ ! -L "$wallpaper" ] && { [ ! -e "$wallpaper" ] || [ -f "$wallpaper" ]; } || exit 1
-test -s "$state/revisions/$rev/docs/assets/wallpaper.png"
-install -m 644 "$state/revisions/$rev/docs/assets/wallpaper.png" "$state/lock/wallpaper.png"
-mv -f "$state/lock/wallpaper.png" "$wallpaper"
-[ ! -L /usr/local/share/netbsd-cs/render-wallpaper.py ] || exit 1
-install -m 644 "$state/revisions/$rev/config/render-wallpaper.py" /usr/local/share/netbsd-cs/render-wallpaper.py
 # Copy only missing defaults. No existing home or skeleton file is overwritten.
 copy_new() {
     [ ! -e "$2" ] && [ ! -L "$2" ] || return 0

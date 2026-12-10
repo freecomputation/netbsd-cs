@@ -13,5 +13,5 @@
   HighlightColor = "#3e648b";
   HighlightTextColor = "#ffffff";
   IconBack = (solid, "#37404e");
-  WorkspaceBack = (solid, "#28343b");
+  WorkspaceBack = (solid, "rgb:50/50/75");
 }

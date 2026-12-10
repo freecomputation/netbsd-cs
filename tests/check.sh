@@ -51,15 +51,8 @@ grep -q 'panel_items = TSC' config/tint2rc
 sh libexec/csupdate help | grep -q 'chalk source'
 sh libexec/csupdate help | grep -q 'chalk build'
 sh libexec/csupdate help | grep -q 'chalk enable'
-test -s docs/assets/wallpaper.png
-python3 -c 'from pathlib import Path; assert Path("docs/assets/wallpaper.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")'
-python3 tests/wallpaper.py
-grep -Fq 'render-wallpaper.py seed' config/xinitrc
-grep -Fq 'render-wallpaper.py" style' libexec/cs-desktop
-! grep -E '^[[:space:]]*([^#]* )?wmsetbg ' config/xinitrc libexec/cs-desktop
-grep -Fq 'docs/assets/wallpaper.png' libexec/cs-deploy
-grep -Fq 'docs/assets/wallpaper.png' build/integrated-media.sh
-grep -Fq 'install -m 644 wallpaper.png /usr/local/share/netbsd-cs/wallpaper.png' scripts/finish-install.sh
+grep -Fq 'WorkspaceBack = (solid, "rgb:50/50/75");' config/Chalk.style
+if grep -E 'render-wallpaper|wmsetbg|xsetroot' config/xinitrc libexec/cs-desktop; then exit 1; fi
 sh -n config/xinitrc
 sh tests/chalk-session.sh
 sh tests/chalk-ui.sh

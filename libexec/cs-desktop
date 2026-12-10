@@ -31,10 +31,10 @@ apply)
         getstyle > "$backup/style"
     fi
     [ -s "$backup/style" ] || { echo 'Style backup missing; refusing changes.' >&2; exit 1; }
-    # Render before changing any live desktop setting; do not use wmsetbg -u.
+    # Use the stock Window Maker background, with no external renderer.
     stage=$(mktemp -d "$dir/.cs-desktop.XXXXXXXX")
     trap 'rm -rf "$stage"' EXIT
-    /usr/pkg/bin/python3.13 "$root/config/render-wallpaper.py" style "$root/docs/assets/wallpaper.png" "$root/config/Chalk.style" > "$stage/Chalk.style"
+    cp "$root/config/Chalk.style" "$stage/Chalk.style"
     cat "$root/config/WMRootMenu" > "$stage/WMRootMenu"
     setstyle "$stage/Chalk.style"
     mv -f "$stage/WMRootMenu" "$menu"
