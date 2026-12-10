@@ -1,0 +1,51 @@
+name: NetBSD workstation smoke
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'install.sh'
+      - 'libexec/**'
+      - '.github/workflows/workstation-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: workstation-smoke
+  cancel-in-progress: true
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d
+        with:
+          release: '11.1'
+          arch: x86_64
+          mem: '4096'
+          cpu: '2'
+          copyback: false
+          envs: GITHUB_SHA
+          run: |
+            sh build/prepare-vm.sh
+            /usr/pkg/bin/pkgin update
+            /usr/pkg/bin/pkgin -y install git
+            cd /tmp
+            /usr/pkg/bin/git clone https://github.com/freecomputation/netbsd-cs.git workstation-smoke
+            cd workstation-smoke
+            /usr/pkg/bin/git checkout --detach "$GITHUB_SHA"
+            export PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
+            printf 'yes\n' | sh install.sh --apply
+            csupdate status
+            csupdate doctor
+            csupdate check
+            test "$(cat /var/db/netbsd-cs/current)" = "$GITHUB_SHA"
+            test -d "$(csupdate resources)"
+            useradd -m -s /bin/sh csstudent
+            su -l csstudent -c '/usr/local/bin/csupdate init'
+            su -l csstudent -c 'printf "personal\n" > "$HOME/.emacs"'
+            printf 'yes\n' | sh install.sh --apply
+            su -l csstudent -c '/usr/local/bin/csupdate init && test "$(cat "$HOME/.emacs")" = personal && test -d "$HOME/computation/algorithms"'
+            csupdate system

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Internal deployment from a reviewed or authenticated snapshot.
 set -eu
-[ "$#" -eq 3 ] || exit 2
-src=$1; rev=$2; mode=$3
+[ "$#" -eq 3 ] || [ "$#" -eq 4 ] || exit 2
+src=$1; rev=$2; mode=$3; expected=${4:-}
 case "$rev" in ''|*[!0-9a-f]*) exit 2;; esac
 [ "${#rev}" -eq 40 ] || exit 2
 case "$mode" in online|offline) ;; *) exit 2;; esac
@@ -15,6 +15,9 @@ state=/var/db/netbsd-cs
 for d in "$state" "$state/revisions" /usr/local/bin /etc/skel; do
     [ ! -L "$d" ] || exit 1
     mkdir -p "$d"
+    [ "$(stat -f %u "$d")" = 0 ] || { echo "Directory not owned by root: $d" >&2; exit 1; }
+    perms=$(stat -f %Lp "$d")
+    case "$perms" in *[2367][0-7]|*[2367]) echo "Unsafe directory permissions: $d" >&2; exit 1;; esac
 done
 # Serialise changes, including package operations initiated by deployment.
 mkdir "$state/lock" || { echo 'Another operation is active; check lock.' >&2; exit 1; }
@@ -25,10 +28,16 @@ for p in "$state/current" "$state/previous" /usr/local/bin/csupdate; do [ ! -L "
 if [ -e /usr/local/bin/csupdate ]; then
     grep -Fxq '# NetBSD-CS managed launcher v1' /usr/local/bin/csupdate || { echo 'Existing unrelated csupdate; refusing overwrite.' >&2; exit 1; }
 fi
+if [ -n "$expected" ]; then
+    IFS= read -r active < "$state/current"
+    [ "$active" = "$expected" ] || { echo 'Active revision changed; review the update again.' >&2; exit 1; }
+fi
 tmp=$(mktemp -d "$state/.stage.XXXXXXXX")
 chmod 755 "$tmp"
 for d in config research docs libexec packages; do cp -R "$src/$d" "$tmp/"; done
 cp "$src/LICENSE" "$tmp/"
+# Root-only write access; ordinary users must be able to read the active release.
+chmod -R u=rwX,go=rX "$tmp"
 for script in "$tmp"/libexec/cs-* "$tmp/libexec/csupdate"; do sh -n "$script"; done
 set -- $(awk '!/^#/ && NF {print $1}' "$tmp/packages/core.txt")
 [ "$#" -gt 0 ] || exit 1
@@ -38,7 +47,7 @@ if [ "$mode" = online ]; then
         PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All pkg_add pkgin
     fi
     repo=/usr/pkg/etc/pkgin/repositories.conf
-    if [ ! -e "$repo" ]; then
+    if [ ! -e "$repo" ] || ! grep -Eq '^[[:space:]]*[^#[:space:]]' "$repo"; then
         mkdir -p "$(dirname "$repo")"
         printf '%s\n' 'https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All' > "$repo"
     fi

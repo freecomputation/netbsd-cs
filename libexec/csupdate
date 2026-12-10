@@ -45,6 +45,7 @@ upgrade)
     require_root
     [ "$#" -eq 2 ] || { usage; exit 2; }
     requested=$2
+    installed=$(current)
     [ "$requested" = --signed ] || valid_rev "$requested" || { echo 'Supply reviewed full SHA or --signed.' >&2; exit 2; }
     umask 077
     temp=$(mktemp -d)
@@ -65,14 +66,14 @@ upgrade)
     fi
     git -C "$temp/git" cat-file -e "$requested^{commit}"
     git -C "$temp/git" merge-base --is-ancestor "$requested" "$latest"
-    git -C "$temp/git" merge-base --is-ancestor "$(current)" "$requested" || { echo 'Non-forward update refused; use rollback for local revisions.' >&2; exit 1; }
-    [ "$requested" != "$(current)" ] || { echo 'Already current.'; exit 0; }
+    git -C "$temp/git" merge-base --is-ancestor "$installed" "$requested" || { echo 'Non-forward update refused; use rollback for local revisions.' >&2; exit 1; }
+    [ "$requested" != "$installed" ] || { echo 'Already current.'; exit 0; }
     git -C "$temp/git" show --no-patch --format=fuller "$requested"
     confirm "Apply revision $requested and install any newly required packages?"
     mkdir "$temp/source"
     git -C "$temp/git" archive --format=tar "$requested" > "$temp/source.tar"
     tar -xf "$temp/source.tar" -C "$temp/source"
-    sh "$temp/source/libexec/cs-deploy" "$temp/source" "$requested" online
+    sh "$temp/source/libexec/cs-deploy" "$temp/source" "$requested" online "$installed"
     ;;
 packages)
     require_root; lock
