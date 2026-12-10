@@ -17,4 +17,19 @@ printf 'unexpected source\n' > "$tmp/src/usr.sbin/sysinst/install.c"
 if python3 build/patch-sysinst.py "$tmp/src"; then exit 1; fi
 cc -std=c99 -Wall -Wextra -Werror research/algorithms/insertion.c -o "$tmp/insertion"
 [ "$("$tmp/insertion")" = '1 2 3 4 5' ]
+sh -n install.sh
+for f in libexec/cs-* libexec/csupdate; do sh -n "$f"; done
+sh install.sh --plan > "$tmp/install-plan"
+grep -q 'NetBSD-CS Git installation plan' "$tmp/install-plan"
+sh libexec/csupdate help | grep -q 'upgrade REV'
+if sh libexec/csupdate invalid-command; then exit 1; fi
+if sh install.sh --invalid; then exit 1; fi
+if [ "$(id -u)" -ne 0 ]; then
+    mkdir "$tmp/home"
+    printf 'personal config\n' > "$tmp/home/.emacs"
+    HOME="$tmp/home" sh install.sh --user
+    HOME="$tmp/home" sh install.sh --user
+    [ "$(cat "$tmp/home/.emacs")" = 'personal config' ]
+    [ -f "$tmp/home/.xinitrc" ] && [ -d "$tmp/home/computation/algorithms" ]
+fi
 echo 'Host checks passed; no boot or offline installation validated.'

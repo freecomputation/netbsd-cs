@@ -12,20 +12,24 @@ A workstation for the study of computation itself. An independent Free Computati
 * No automatic disk erasure, embedded passwords, remote services or telemetry added by this project.
 * Distinguish verified packages from candidates and record exact build inputs before release.
 
-## Getting started (development)
+## Install from Git (development)
 
-Install upstream NetBSD 11.1 amd64 using the BIOS USB image and select the compiler and X11 sets. Create a normal user. See [installation notes](docs/install.md).
+On NetBSD 11.1 amd64 with compiler and X11 sets, Git and network access:
 
-After copying this repository to the installed machine, inspect the manifest and run:
+    git clone https://github.com/freecomputation/netbsd-cs.git
+    cd netbsd-cs
+    sh install.sh --plan
 
-    sh scripts/provision.sh --plan
-    su -m root -c 'sh scripts/provision.sh --apply'
+Review the checkout, then as root in the same directory run:
 
-Then as your normal user:
+    sh install.sh --apply
 
-    sh scripts/workspace.sh
+As your normal user:
 
-This is the interim provisioning route, not a preconfigured installer. The apply command requires networking and an available binary package repository. No package installation is forced by default.
+    /usr/local/bin/csupdate init
+    /usr/local/bin/csupdate check
+
+See [installation and updates](docs/updates.md) for explicit commit approval, optional SSH signature verification, package updates, audits, rollback limits and base-system upgrade instructions. This also works as the intended bootstrap for candidate images built before csupdate existed. NetBSD runtime validation remains pending.
 
 ## Libreboot compatibility
 

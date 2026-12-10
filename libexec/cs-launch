@@ -1,0 +1,8 @@
+#!/bin/sh
+# NetBSD-CS managed launcher v1
+set -eu
+state=/var/db/netbsd-cs
+IFS= read -r rev < "$state/current"
+case "$rev" in ''|*[!0-9a-f]*) exit 1;; esac
+[ "${#rev}" -eq 40 ] || exit 1
+exec /bin/sh "$state/revisions/$rev/libexec/csupdate" "$@"

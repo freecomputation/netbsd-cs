@@ -1,0 +1,78 @@
+#!/bin/sh
+# Internal deployment from a reviewed or authenticated snapshot.
+set -eu
+[ "$#" -eq 3 ] || exit 2
+src=$1; rev=$2; mode=$3
+case "$rev" in ''|*[!0-9a-f]*) exit 2;; esac
+[ "${#rev}" -eq 40 ] || exit 2
+case "$mode" in online|offline) ;; *) exit 2;; esac
+export PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/usr/sbin:/bin:/sbin
+[ "$(id -u)" = 0 ] && [ "$(uname -s)" = NetBSD ] && [ "$(uname -m)" = amd64 ] || exit 1
+case "$(uname -r)" in 11.1|11.1_*) ;; *) exit 1;; esac
+[ -x /usr/bin/cc ] && [ -x /usr/X11R7/bin/X ] || { echo 'Install NetBSD compiler and X11 sets first.' >&2; exit 1; }
+umask 022
+state=/var/db/netbsd-cs
+for d in "$state" "$state/revisions" /usr/local/bin /etc/skel; do
+    [ ! -L "$d" ] || exit 1
+    mkdir -p "$d"
+done
+# Serialise changes, including package operations initiated by deployment.
+mkdir "$state/lock" || { echo 'Another operation is active; check lock.' >&2; exit 1; }
+tmp=
+trap 'if [ -n "$tmp" ]; then rm -rf "$tmp"; fi; rmdir "$state/lock"' EXIT
+trap 'exit 1' HUP INT TERM
+for p in "$state/current" "$state/previous" /usr/local/bin/csupdate; do [ ! -L "$p" ] || exit 1; done
+if [ -e /usr/local/bin/csupdate ]; then
+    grep -Fxq '# NetBSD-CS managed launcher v1' /usr/local/bin/csupdate || { echo 'Existing unrelated csupdate; refusing overwrite.' >&2; exit 1; }
+fi
+tmp=$(mktemp -d "$state/.stage.XXXXXXXX")
+chmod 755 "$tmp"
+for d in config research docs libexec packages; do cp -R "$src/$d" "$tmp/"; done
+cp "$src/LICENSE" "$tmp/"
+for script in "$tmp"/libexec/cs-* "$tmp/libexec/csupdate"; do sh -n "$script"; done
+set -- $(awk '!/^#/ && NF {print $1}' "$tmp/packages/core.txt")
+[ "$#" -gt 0 ] || exit 1
+for stem do case "$stem" in ''|*[!A-Za-z0-9._+-]*) exit 1;; esac; done
+if [ "$mode" = online ]; then
+    if ! command -v pkgin >/dev/null 2>&1; then
+        PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All pkg_add pkgin
+    fi
+    repo=/usr/pkg/etc/pkgin/repositories.conf
+    if [ ! -e "$repo" ]; then
+        mkdir -p "$(dirname "$repo")"
+        printf '%s\n' 'https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All' > "$repo"
+    fi
+    echo 'Using configured pkgin repositories:'
+    cat "$repo"
+    pkgin update
+    pkgin -y install "$@"
+fi
+for stem do pkg_info -e "$stem-[0-9]*" >/dev/null || { echo "Missing required package: $stem" >&2; exit 1; }; done
+# The revision directory is immutable once published. Never overwrite it.
+if [ ! -e "$state/revisions/$rev" ]; then
+    mv "$tmp" "$state/revisions/$rev"
+    tmp=
+else
+    [ -d "$state/revisions/$rev" ] && [ ! -L "$state/revisions/$rev" ] || exit 1
+fi
+# Copy only missing defaults. No existing home or skeleton file is overwritten.
+copy_new() {
+    [ ! -e "$2" ] && [ ! -L "$2" ] || return 0
+    (set -C; cat "$1" > "$2")
+}
+copy_new "$src/config/xinitrc" /etc/skel/.xinitrc
+copy_new "$src/config/emacs.el" /etc/skel/.emacs
+for d in algorithms architecture operating-systems languages mathematics formal-methods parallel-computing networking cryptography papers; do mkdir -p "/etc/skel/computation/$d"; done
+# Fixed launcher delegates to the revision chosen by the atomic pointer.
+if [ ! -e /usr/local/bin/csupdate ]; then
+    install -m 755 "$src/libexec/cs-launch" /usr/local/bin/csupdate
+fi
+old=
+if [ -f "$state/current" ]; then IFS= read -r old < "$state/current"; fi
+if [ -n "$old" ] && [ "$old" != "$rev" ]; then
+    printf '%s\n' "$old" > "$state/lock/previous"
+    mv -f "$state/lock/previous" "$state/previous"
+fi
+printf '%s\n' "$rev" > "$state/lock/current"
+mv -f "$state/lock/current" "$state/current"
+echo "Active NetBSD-CS revision: $rev"

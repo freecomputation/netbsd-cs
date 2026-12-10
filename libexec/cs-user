@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+[ "$#" -eq 1 ] || exit 2
+root=$1
+[ "$(id -u)" != 0 ] || { echo 'Run init as your ordinary user.' >&2; exit 1; }
+[ -d "$HOME" ] && [ -f "$root/config/xinitrc" ] || exit 1
+umask 077
+for subject in algorithms architecture operating-systems languages mathematics formal-methods parallel-computing networking cryptography papers; do
+    mkdir -p "$HOME/computation/$subject"
+done
+copy_new() {
+    [ ! -e "$2" ] && [ ! -L "$2" ] || return 0
+    (set -C; cat "$1" > "$2")
+}
+copy_new "$root/config/xinitrc" "$HOME/.xinitrc"
+copy_new "$root/config/emacs.el" "$HOME/.emacs"
+printf 'Workspace ready at %s/computation. Existing preferences preserved.\n' "$HOME"
+echo 'Use startx to enter Window Maker.'

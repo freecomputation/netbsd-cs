@@ -1,0 +1,117 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/bin:/sbin
+state=/var/db/netbsd-cs
+url=https://github.com/freecomputation/netbsd-cs.git
+root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
+valid_rev() { case "$1" in ''|*[!0-9a-f]*) return 1;; esac; [ "${#1}" -eq 40 ]; }
+current() { IFS= read -r rev < "$state/current"; valid_rev "$rev" || exit 1; printf '%s\n' "$rev"; }
+require_root() { [ "$(id -u)" = 0 ] && [ "$(uname -s)" = NetBSD ] || { echo 'Run as root on NetBSD.' >&2; exit 1; }; }
+confirm() { printf '%s Type yes: ' "$1"; read -r reply; [ "$reply" = yes ]; }
+lock() {
+    mkdir "$state/lock" || { echo 'Another NetBSD-CS operation is active.' >&2; exit 1; }
+    trap 'rm -f "$state/lock/current" "$state/lock/previous"; rmdir "$state/lock"' EXIT
+    trap 'exit 1' HUP INT TERM
+}
+usage() {
+    cat <<'EOF'
+csupdate status             Installed revision and OS
+csupdate check              Compare with remote main (development channel)
+csupdate upgrade REV        Install explicitly reviewed full commit SHA (root)
+csupdate upgrade --signed   Verify remote main against local SSH signer policy (root)
+csupdate packages           Refresh and upgrade pkgsrc packages (root)
+csupdate audit              Refresh security database and audit packages (root)
+csupdate system             Show official base-system upgrade procedure
+csupdate rollback           Switch to previous project revision (root)
+csupdate doctor             Check installed tools and hardware
+csupdate init               Initialize your own workspace without overwriting files
+csupdate resources          Print active research resource path
+EOF
+}
+cmd=${1:-help}
+case "$cmd" in
+help|-h|--help) usage;;
+status) printf 'NetBSD-CS: %s\n' "$(current)"; uname -a; if [ -f "$state/previous" ]; then printf 'Previous: '; cat "$state/previous"; fi;;
+resources) printf '%s/research\n' "$root";;
+init) exec sh "$root/libexec/cs-user" "$root";;
+check)
+    remote=$(git ls-remote --exit-code "$url" refs/heads/main | awk 'NR==1 {print $1}')
+    valid_rev "$remote" || exit 1
+    printf 'Installed: %s\nRemote main: %s\n' "$(current)" "$remote"
+    [ "$(current)" != "$remote" ] || { echo 'Current.'; exit 0; }
+    printf 'Review https://github.com/freecomputation/netbsd-cs/commit/%s before upgrading.\n' "$remote"
+    ;;
+upgrade)
+    require_root
+    [ "$#" -eq 2 ] || { usage; exit 2; }
+    requested=$2
+    [ "$requested" = --signed ] || valid_rev "$requested" || { echo 'Supply reviewed full SHA or --signed.' >&2; exit 2; }
+    umask 077
+    temp=$(mktemp -d)
+    trap 'rm -rf "$temp"' EXIT
+    trap 'exit 1' HUP INT TERM
+    # Ignore local Git and user configuration; fetch only the canonical HTTPS remote.
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS GIT_SSL_NO_VERIFY GIT_EXEC_PATH
+    git init -q "$temp/git"
+    git -C "$temp/git" fetch --no-tags "$url" refs/heads/main
+    latest=$(git -C "$temp/git" rev-parse FETCH_HEAD)
+    valid_rev "$latest" || exit 1
+    if [ "$requested" = --signed ]; then
+        policy=/etc/netbsd-cs/allowed_signers
+        [ -f "$policy" ] && [ ! -L "$policy" ] || { echo 'No trusted SSH signers configured; refusing signed upgrade.' >&2; exit 1; }
+        git -C "$temp/git" -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$policy" verify-commit "$latest"
+        requested=$latest
+    fi
+    git -C "$temp/git" cat-file -e "$requested^{commit}"
+    git -C "$temp/git" merge-base --is-ancestor "$requested" "$latest"
+    git -C "$temp/git" merge-base --is-ancestor "$(current)" "$requested" || { echo 'Non-forward update refused; use rollback for local revisions.' >&2; exit 1; }
+    [ "$requested" != "$(current)" ] || { echo 'Already current.'; exit 0; }
+    git -C "$temp/git" show --no-patch --format=fuller "$requested"
+    confirm "Apply revision $requested and install any newly required packages?"
+    mkdir "$temp/source"
+    git -C "$temp/git" archive --format=tar "$requested" > "$temp/source.tar"
+    tar -xf "$temp/source.tar" -C "$temp/source"
+    sh "$temp/source/libexec/cs-deploy" "$temp/source" "$requested" online
+    ;;
+packages)
+    require_root; lock
+    confirm 'Upgrade installed packages using your configured pkgin repository?'
+    pkgin update
+    pkgin upgrade
+    ;;
+audit)
+    require_root; lock
+    pkg_admin fetch-pkg-vulnerabilities
+    pkg_admin audit
+    ;;
+system)
+    uname -r
+    echo 'Base OS upgrades are intentionally separate from project and package updates.'
+    echo 'Read release-specific upgrade notes and back up before using sysupgrade or sysinst.'
+    echo 'https://www.netbsd.org/docs/guide/en/chap-upgrading.html'
+    echo 'https://www.netbsd.org/support/security/'
+    ;;
+rollback)
+    require_root; lock
+    IFS= read -r prev < "$state/previous"
+    valid_rev "$prev" && [ -d "$state/revisions/$prev" ] || exit 1
+    old=$(current)
+    confirm "Switch project resources and commands to $prev? Packages and base OS will not be downgraded."
+    printf '%s\n' "$old" > "$state/lock/previous"
+    printf '%s\n' "$prev" > "$state/lock/current"
+    mv -f "$state/lock/previous" "$state/previous"
+    mv -f "$state/lock/current" "$state/current"
+    ;;
+doctor)
+    uname -a
+    sysctl hw.model hw.ncpu hw.physmem64
+    ifconfig -l
+    rc=0
+    for stem in $(awk '!/^#/ && NF {print $1}' "$root/packages/core.txt"); do
+        pkg_info -e "$stem-[0-9]*" || { printf 'Missing: %s\n' "$stem"; rc=1; }
+    done
+    exit "$rc"
+    ;;
+*) usage >&2; exit 2;;
+esac
