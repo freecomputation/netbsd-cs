@@ -26,13 +26,19 @@ Add /usr/local/bin and /usr/pkg/bin to your shell PATH if needed. No changes to 
     csupdate status
     csupdate check
 
-Review the full commit SHA reported by check. From a root shell:
+Review the remote revision reported by check. From a root shell:
+
+    /usr/local/bin/csupdate upgrade
+
+The current updater shows the full SHA, commit log and changed-file summary for explicit review. To pin a specific reviewed revision instead:
 
     /usr/local/bin/csupdate upgrade FULL_REVIEWED_COMMIT_SHA
+
+Optional package maintenance, also as root:
     /usr/local/bin/csupdate packages
     /usr/local/bin/csupdate audit
 
-The development channel deliberately requires an explicit full reviewed commit hash; HTTPS and a hash identify the content but do not establish maintainer signing identity. The alternative upgrade --signed verifies the latest commit against /etc/netbsd-cs/allowed_signers using Git SSH signatures. This file must be created and maintained by root using a maintainer public key obtained through an independently trusted channel. No signing key or signed release is currently distributed. Do not trust a signing key merely because it is in the repository being updated.
+The development channel deliberately requires explicit approval of the fetched revision; HTTPS and a hash identify the content but do not establish maintainer signing identity. The alternative upgrade --signed verifies the latest commit against /etc/netbsd-cs/allowed_signers using Git SSH signatures. This file must be created and maintained by root using a maintainer public key obtained through an independently trusted channel. No signing key or signed release is currently distributed. Do not trust a signing key merely because it is in the repository being updated.
 
 ## Rollback and limitations
 
