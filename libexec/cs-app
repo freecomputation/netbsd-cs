@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+root=$1; app=$2
+[ "$(id -u)" != 0 ] || { echo 'Launch as your normal user.' >&2; exit 1; }
+term() { exec xterm -bg '#151b20' -fg '#d8dfcf' -hold -e "$@"; }
+need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing command: $1; see csupdate help."; exit 1; }; }
+case "$app" in
+emacs) need emacs; exec emacs;;
+python) need python3.13; term python3.13;;
+lisp) need sbcl; term sbcl;;
+scheme) if command -v guile >/dev/null; then term guile; else need guile3.0; term guile3.0; fi;;
+ocaml) need ocaml; term ocaml;;
+maxima) need maxima; term maxima;;
+octave) need octave; term octave --no-gui;;
+pari) need gp; term gp;;
+handbook) term more "$root/research/handbook.md";;
+labs) term more "$root/research/README.md";;
+experiment) term /bin/sh "$root/libexec/cs-labs" "$root";;
+workspace) cd "$HOME/computation"; exec xterm -bg '#151b20' -fg '#d8dfcf';;
+dillo) if command -v dillo >/dev/null; then exec dillo "$root/research/library.html"; else term sh -c 'echo "Dillo not installed. As root run csupdate browser dillo."'; fi;;
+lynx) if command -v lynx >/dev/null; then term lynx "$root/research/library.html"; else term sh -c 'echo "Lynx not installed. As root run csupdate browser lynx."'; fi;;
+doctor|check) term /usr/local/bin/csupdate "$app";;
+*) echo 'Unknown application.' >&2; exit 2;;
+esac

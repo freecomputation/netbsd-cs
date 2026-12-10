@@ -26,6 +26,10 @@ csupdate rollback           Switch to previous project revision (root)
 csupdate doctor             Check installed tools and hardware
 csupdate init               Initialize your own workspace without overwriting files
 csupdate resources          Print active research resource path
+csupdate desktop apply|restore  Opt-in Window Maker menu and theme (user)
+csupdate launch APP         Open an application or local resource (user)
+csupdate lab                Run local functional experiments
+csupdate browser dillo|lynx Install a script-free browser (root)
 EOF
 }
 cmd=${1:-help}
@@ -104,15 +108,18 @@ rollback)
     mv -f "$state/lock/previous" "$state/previous"
     mv -f "$state/lock/current" "$state/current"
     ;;
-doctor)
-    uname -a
-    sysctl hw.model hw.ncpu hw.physmem64
-    ifconfig -l
-    rc=0
-    for stem in $(awk '!/^#/ && NF {print $1}' "$root/packages/core.txt"); do
-        pkg_info -e "$stem-[0-9]*" || { printf 'Missing: %s\n' "$stem"; rc=1; }
-    done
-    exit "$rc"
+doctor) exec sh "$root/libexec/cs-doctor" "$root";;
+desktop) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-desktop" "$root" "$2";;
+launch) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-app" "$root" "$2";;
+lab) [ "$(id -u)" != 0 ] || { echo 'Run labs as your ordinary user.' >&2; exit 1; }; exec sh "$root/libexec/cs-labs" "$root";;
+browser)
+    require_root
+    [ "$#" -eq 2 ] || exit 2
+    case "$2" in dillo|lynx) ;; *) exit 2;; esac
+    lock
+    confirm "Install $2 from your configured pkgin repository?"
+    pkgin update
+    pkgin install "$2"
     ;;
 *) usage >&2; exit 2;;
 esac

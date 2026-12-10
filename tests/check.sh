@@ -32,4 +32,10 @@ if [ "$(id -u)" -ne 0 ]; then
     [ "$(cat "$tmp/home/.emacs")" = 'personal config' ]
     [ -f "$tmp/home/.xinitrc" ] && [ -d "$tmp/home/computation/algorithms" ]
 fi
+cc -std=c99 -Wall -Wextra -Werror -pthread research/parallel-computing/threads.c -o "$tmp/threads"
+[ "$("$tmp/threads")" = 5050 ]
+python3 research/mathematics/numerics.py
+sh libexec/csupdate help | grep -q 'desktop apply|restore'
+sh libexec/csupdate help | grep -q 'browser dillo|lynx'
+grep -q 'no JavaScript' config/WMRootMenu
 echo 'Host checks passed; no boot or offline installation validated.'

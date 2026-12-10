@@ -48,3 +48,28 @@ References:
 - https://www.netbsd.org/docs/guide/en/chap-upgrading.html
 - https://www.netbsd.org/docs/pkgsrc/pkgsrc.html
 - https://www.netbsd.org/support/security/
+
+## Workstation preview
+
+As a normal user within Window Maker:
+
+    /usr/local/bin/csupdate desktop apply
+    /usr/local/bin/csupdate doctor
+    /usr/local/bin/csupdate lab
+
+Log out and in if the menu does not refresh. The desktop command backs up the
+original root menu and style in ~/.netbsd-cs-desktop-backup; restore with
+csupdate desktop restore. Project rollback alone does not restore home settings.
+The menu uses the active version through csupdate. The handbook and exercises
+are original local resources; external books are links, not offline copies.
+
+Optional, from a root shell:
+
+    /usr/local/bin/csupdate browser dillo
+    /usr/local/bin/csupdate browser lynx
+
+Dillo is graphical and has no JavaScript implementation; Lynx is text-only and
+has no JavaScript engine. Package availability for NetBSD 11.1 is not guaranteed.
+The browsers are not part of core deployment and sites requiring JS may fail.
+No Firefox or Chromium is installed by these commands. No claim is made that
+all transitive dependencies of the general scientific toolchain lack JS code.

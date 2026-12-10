@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+root=$1
+[ "$(id -u)" != 0 ] || { echo 'Run as your normal user.' >&2; exit 1; }
+[ -n "$DISPLAY" ] || { echo 'Run inside Window Maker.' >&2; exit 1; }
+umask 077
+dir="$HOME/GNUstep/Defaults"
+menu="$dir/WMRootMenu"
+backup="$HOME/.netbsd-cs-desktop-backup"
+[ -d "$dir" ] || { echo 'Start Window Maker first.' >&2; exit 1; }
+case "$2" in
+apply)
+    if [ ! -d "$backup" ]; then
+        mkdir "$backup"
+        if [ -e "$menu" ] || [ -L "$menu" ]; then
+            cp -P "$menu" "$backup/WMRootMenu"
+        else
+            touch "$backup/no-menu"
+        fi
+        getstyle > "$backup/style"
+    fi
+    [ -s "$backup/style" ] || { echo 'Style backup missing; refusing changes.' >&2; exit 1; }
+    tmp=$(mktemp "$dir/.cs-menu.XXXXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    cat "$root/config/WMRootMenu" > "$tmp"
+    mv -f "$tmp" "$menu"
+    setstyle "$root/config/Chalk.style"
+    echo 'Desktop applied. Log out and back in if the root menu has not refreshed.'
+    ;;
+restore)
+    [ -d "$backup" ] && [ -s "$backup/style" ] || { echo 'No complete desktop backup.' >&2; exit 1; }
+    if [ -e "$backup/WMRootMenu" ] || [ -L "$backup/WMRootMenu" ]; then
+        tmp=$(mktemp "$dir/.cs-menu.XXXXXXXX")
+        rm "$tmp"
+        cp -P "$backup/WMRootMenu" "$tmp"
+        mv -f "$tmp" "$menu"
+    elif [ -f "$backup/no-menu" ]; then
+        rm -f "$menu"
+    else
+        exit 1
+    fi
+    setstyle "$backup/style"
+    echo 'Desktop restored. Log out and back in to refresh the menu.'
+    ;;
+*) echo 'Usage: csupdate desktop apply|restore' >&2; exit 2;;
+esac

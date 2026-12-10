@@ -1,0 +1,17 @@
+{
+  FTitleBack = (solid, "#314b49");
+  PTitleBack = (solid, "#39464d");
+  UTitleBack = (solid, "#222d33");
+  FTitleColor = "#e9e7d8";
+  PTitleColor = "#d2d5cc";
+  UTitleColor = "#a5b0af";
+  MenuTitleBack = (solid, "#314b49");
+  MenuTitleColor = "#e9e7d8";
+  MenuTextBack = (solid, "#d9ded3");
+  MenuTextColor = "#19282b";
+  MenuDisabledColor = "#78817c";
+  HighlightColor = "#43645d";
+  HighlightTextColor = "#ffffff";
+  IconBack = (solid, "#39464d");
+  WorkspaceBack = (solid, "#19282b");
+}

@@ -1,0 +1,3 @@
+CREATE TABLE terms (n INTEGER NOT NULL);
+INSERT INTO terms VALUES (1), (2), (3);
+SELECT SUM(n) FROM terms;

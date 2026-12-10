@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+root=$1
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+cc -std=c99 -Wall -Wextra -Werror "$root/research/algorithms/insertion.c" -o "$tmp/sort"
+[ "$("$tmp/sort")" = '1 2 3 4 5' ]
+echo 'PASS C insertion sort'
+cc -std=c99 -Wall -Wextra -Werror -pthread "$root/research/parallel-computing/threads.c" -o "$tmp/threads"
+[ "$("$tmp/threads")" = '5050' ]
+echo 'PASS POSIX threads'
+python3.13 "$root/research/mathematics/numerics.py"
+[ "$(z3 "$root/research/formal-methods/invariant.smt2")" = unsat ]
+echo 'PASS SMT invariant'
+[ "$(sqlite3 :memory: < "$root/research/languages/query.sql")" = 6 ]
+echo 'PASS SQL aggregation'
+echo 'Core experiments passed. MPI multi-process and interactive GUI tools require separate testing.'

@@ -35,6 +35,17 @@ As your normal user:
 
 See [installation and updates](docs/updates.md) for explicit commit approval, optional SSH signature verification, package updates, audits, rollback limits and base-system upgrade instructions. This also works as the intended bootstrap for candidate images built before csupdate existed. NetBSD runtime validation remains pending.
 
+## Scientific workstation preview
+
+After updating, as your ordinary user run `csupdate desktop apply` to opt into
+the Chalk theme and application menu (backs up existing Window Maker settings).
+Run `csupdate doctor` and `csupdate lab` to validate tools and examples.
+The offline handbook and laboratory catalogue are under `csupdate resources`.
+Dillo and Lynx are optional script-free browsers; as root run
+`csupdate browser dillo` or `csupdate browser lynx`. Neither is required
+for deployment. No JavaScript-dependent desktop or web components are included.
+This workstation preview awaits physical runtime verification.
+
 ## Libreboot compatibility
 
 Read [the X200 boot contract](docs/libreboot.md). We retain the firmware GRUB menu and target its SeaBIOS handoff, not direct BSD kernel boot from bare-metal GRUB. See [offline bundle prototype](docs/offline.md) for package preparation.
