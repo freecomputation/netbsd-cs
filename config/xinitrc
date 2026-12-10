@@ -4,6 +4,6 @@
 wallpaper=/usr/local/share/netbsd-cs/wallpaper.png
 defaults="${GNUSTEP_USER_ROOT:-$HOME/GNUstep}/Defaults"
 if [ ! -e "$defaults/WindowMaker" ] && [ -r "$wallpaper" ]; then
-    mkdir -p "$defaults" && /usr/pkg/bin/wmsetbg -u -a -S -b rgb:15/18/21 "$wallpaper" || :
+    mkdir -p "$defaults" && /usr/pkg/bin/wmsetbg -u -a -S -b black "$wallpaper" || :
 fi
 exec /usr/pkg/bin/wmaker

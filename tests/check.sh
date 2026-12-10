@@ -54,8 +54,8 @@ sh libexec/csupdate help | grep -q 'chalk enable'
 test -s docs/assets/wallpaper.png
 python3 -c 'from pathlib import Path; assert Path("docs/assets/wallpaper.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")'
 grep -Fq 'WorkspaceBack = (mpixmap, "/usr/local/share/netbsd-cs/wallpaper.png"' config/Chalk.style
-grep -Fq 'wmsetbg -u -a -S -b rgb:15/18/21' config/xinitrc
-grep -Fq 'wmsetbg -u -a -S -b rgb:15/18/21' libexec/cs-desktop
+grep -Fq 'wmsetbg -u -a -S -b black' config/xinitrc
+grep -Fq 'wmsetbg -u -a -S -b black' libexec/cs-desktop
 grep -Fq 'docs/assets/wallpaper.png' libexec/cs-deploy
 grep -Fq 'docs/assets/wallpaper.png' build/integrated-media.sh
 grep -Fq 'install -m 644 wallpaper.png /usr/local/share/netbsd-cs/wallpaper.png' scripts/finish-install.sh
