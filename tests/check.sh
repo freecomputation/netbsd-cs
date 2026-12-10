@@ -39,7 +39,7 @@ sh libexec/csupdate help | grep -q 'desktop apply|restore'
 sh libexec/csupdate help | grep -q 'browser dillo|lynx'
 ! grep -Ei 'chatgpt|javascript|compatibility' config/WMRootMenu
 sh libexec/csupdate help | grep -q 'network install'
-sh libexec/csupdate help | grep -q 'xfce4\|Xfce Terminal'
+sh libexec/csupdate help | grep -q 'Ledger'
 ! grep -qi 'chatgpt' libexec/cs-app
 grep -q 'launch network' config/WMRootMenu
 sh libexec/csupdate network help | grep -q 'ctrl_interface'
@@ -62,6 +62,7 @@ grep -Fq 'docs/assets/wallpaper.png' build/integrated-media.sh
 grep -Fq 'install -m 644 wallpaper.png /usr/local/share/netbsd-cs/wallpaper.png' scripts/finish-install.sh
 sh -n config/xinitrc
 sh tests/chalk-session.sh
+sh tests/chalk-ui.sh
 if [ "$(uname -s)" != NetBSD ] || [ "$(id -u)" = 0 ]; then
     if sh libexec/csupdate chalk build; then exit 1; fi
 fi

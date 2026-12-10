@@ -31,7 +31,9 @@ csupdate desktop apply|restore  Opt-in Window Maker menu and theme (user)
 csupdate desktop install    Install optional taskbar and file manager (root)
 csupdate controls apply|safe|restore  Window Maker interaction settings (user)
 csupdate graphics           Read-only display and driver diagnostics
-csupdate panel              Start optional NetBSD-CS taskbar (user)
+csupdate panel              Start Chalk Panel (user)
+csupdate chalk ui           Build native panel, launcher and settings (user)
+csupdate chalk appearance   Apply Chalk window styling (user)
 csupdate chalk source       Prepare the patched Window Maker source (user)
 csupdate chalk build        Experimental private native build (user)
 csupdate chalk enable [BUILD]  Select private Chalk build for next login (user)
@@ -41,7 +43,7 @@ csupdate chalk help         Derivative design and validation guide
 csupdate launch APP         Open an application or local resource (user)
 csupdate lab                Run local functional experiments
 csupdate browser dillo|lynx|firefox  Install selected browser (root)
-csupdate terminal           Install Xfce Terminal (root)
+csupdate terminal           Launch Ledger (user); install Bash (root)
 csupdate network install    Install Wi-Fi manager (root)
 csupdate network status     Show network interfaces and routes
 csupdate network help       Show Wi-Fi manager configuration
@@ -158,12 +160,12 @@ browser)
     pkgin install "$2"
     ;;
 terminal)
-    require_root
     [ "$#" -eq 1 ] || exit 2
-    lock
-    confirm "Install Xfce Terminal from your configured pkgin repository?"
+    if [ "$(id -u)" != 0 ]; then exec sh "$root/libexec/cs-ledger" "$root"; fi
+    require_root; lock
+    confirm 'Install Bash for Ledger command history?'
     pkgin update
-    pkgin install xfce4-terminal
+    pkgin install bash
     ;;
 network)
     case "${2:-help}" in

@@ -1,17 +1,17 @@
 {
-  FTitleBack = (solid, "#314b49");
-  PTitleBack = (solid, "#39464d");
-  UTitleBack = (solid, "#222d33");
-  FTitleColor = "#e9e7d8";
-  PTitleColor = "#d2d5cc";
-  UTitleColor = "#a5b0af";
-  MenuTitleBack = (solid, "#314b49");
-  MenuTitleColor = "#e9e7d8";
-  MenuTextBack = (solid, "#d9ded3");
-  MenuTextColor = "#19282b";
-  MenuDisabledColor = "#78817c";
-  HighlightColor = "#43645d";
+  FTitleBack = (solid, "#374b63");
+  PTitleBack = (solid, "#37404e");
+  UTitleBack = (solid, "#303745");
+  FTitleColor = "#ffffff";
+  PTitleColor = "#e2e7ef";
+  UTitleColor = "#c6d0de";
+  MenuTitleBack = (solid, "#374b63");
+  MenuTitleColor = "#ffffff";
+  MenuTextBack = (solid, "#e9edf3");
+  MenuTextColor = "#18212e";
+  MenuDisabledColor = "#727b89";
+  HighlightColor = "#3e648b";
   HighlightTextColor = "#ffffff";
-  IconBack = (solid, "#39464d");
+  IconBack = (solid, "#37404e");
   WorkspaceBack = (solid, "#28343b");
 }

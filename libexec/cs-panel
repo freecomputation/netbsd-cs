@@ -1,21 +1,3 @@
 #!/bin/sh
 set -eu
-root=$1; action=$2
-[ "$(id -u)" != 0 ] || exit 1
-[ -n "$DISPLAY" ] || { echo 'Run inside X11.' >&2; exit 1; }
-case "$action" in
-start)
-    command -v tint2 >/dev/null || { echo 'Install first as root: csupdate desktop install'; exit 1; }
-    dir="$HOME/.config/netbsd-cs"
-    umask 077
-    mkdir -p "$dir"
-    # A unique, user-owned path avoids interfering with unrelated tint2 sessions.
-    conf="$dir/tint2rc"
-    if [ ! -e "$conf" ] && [ ! -L "$conf" ]; then (set -C; cat "$root/config/tint2rc" > "$conf"); fi
-    if pgrep -U "$(id -u)" -f "tint2 -c $conf" >/dev/null 2>&1; then
-        echo 'NetBSD-CS panel already running.'; exit 0
-    fi
-    exec tint2 -c "$conf"
-    ;;
-*) exit 2;;
-esac
+exec sh "$1/libexec/cs-chalk-ui" "$1" panel

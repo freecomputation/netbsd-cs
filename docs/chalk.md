@@ -91,3 +91,28 @@ packaging can coexist with upstream Window Maker.
 Release gates: clean build on NetBSD amd64; graphical login and exit (nested or direct); move,
 resize, maximize and cancel; focus across multiple clients; multiple workspaces;
 recovery with stock Window Maker; no regressions on Intel X200/T420.
+
+## Chalk 0.1 desktop components
+
+Run csupdate chalk ui as your ordinary user to compile the native C/Xlib
+panel, searchable launcher and settings interface into ~/.netbsd-cs-chalk/ui.
+The panel starts on the next Chalk login after re-running csupdate chalk enable
+(which refreshes the saved session wrapper). Start it manually via csupdate panel
+for a live test. Remove ~/.netbsd-cs-chalk/ui-enabled to disable autostart.
+The panel uses EWMH client lists and activation messages, includes a clock and
+load average, and reserves screen space on compatible window managers.
+The launcher searches a fixed application catalog; settings open existing
+reviewed tools. Battery and link status, full configuration editing, multihead
+layout and replacing WPrefs remain future work.
+
+Ledger is the NetBSD-CS terminal front end, using the native XTerm engine and
+Bash for reliable terminal behavior, history and command completion. It is not
+yet an independent terminal emulator. As root, run csupdate terminal to install
+Bash if missing; then use Ledger from the menu or csupdate terminal as a user.
+History is saved to ~/.netbsd-cs-ledger/history with private permissions. Use Up,
+Down, Ctrl+R and Tab. Commands prefixed by a space are excluded by default;
+never enter credentials as command arguments. Existing shell settings are not
+rewritten. The rescue XTerm remains available. No shell history is retroactively
+reconstructed. The new Chalk branding appears after csupdate chalk build and
+csupdate chalk enable, followed by logout/login. csupdate chalk appearance
+applies decoration colors without modifying the wallpaper.

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+root=$1; shift
+[ "$(id -u)" != 0 ] || { echo 'Run Ledger as an ordinary user.' >&2; exit 1; }
+term=/usr/X11R7/bin/xterm
+[ -x "$term" ] || { echo 'Native XTerm is unavailable.' >&2; exit 1; }
+# Keep the native engine's Unicode, PTY, selection and full-screen support.
+if [ "$#" -gt 0 ]; then
+    exec "$term" -class Ledger -name ledger -T 'Ledger' -bg '#171e29' -fg '#edf2fa' -cr '#91c8ff' -fa monospace -fs 12 -sb -sl 10000 -hold -e "$@"
+fi
+if [ ! -x /usr/pkg/bin/bash ]; then
+    exec "$term" -class Ledger -T 'Ledger - Bash required for persistent history' -bg '#171e29' -fg '#edf2fa' -fa monospace -fs 12 -sb -sl 10000 -e /bin/sh -c 'printf "Install Bash as root: csupdate terminal\n"; exec /bin/sh -i'
+fi
+exec "$term" -class Ledger -name ledger -T 'Ledger' -bg '#171e29' -fg '#edf2fa' -cr '#91c8ff' -fa monospace -fs 12 -sb -sl 10000 -e /usr/pkg/bin/bash --rcfile "$root/config/chalk/ledger.bashrc" -i

@@ -13,8 +13,8 @@ methods, parallel computing and an offline scientific workspace.
 **Development preview — NetBSD 11.1, amd64, BIOS boot.** A community development
 installation has been booted on a ThinkPad T420 with its original Lenovo BIOS.
 The Libreboot X200 and the integrated offline image are still validation targets.
-Chalk, our source-level Window Maker derivative, is not yet the installed window
-manager. There is no stable release yet.
+Chalk, our source-level Window Maker derivative, has run on a development T420
+using a private build. There is no stable release yet.
 
 ## Download an installation image
 
@@ -199,7 +199,7 @@ exit
 
 Choose only the applications you need. Approve each package transaction after
 review. Firefox, Dillo and Lynx are available as optional browsers.
-Xfce Terminal is a standalone application, **not** a switch to Xfce.
+Ledger is our terminal front end using native XTerm and Bash.
 The optional tint2 panel and PCManFM file manager are transitional components,
 not the final Chalk desktop architecture.
 
@@ -304,7 +304,7 @@ the core desktop. Modern browsers are available by choice.
 
 Release gates include offline VM installation, boot from the installed disk,
 scientific toolchain tests, real hardware networking/graphics, and suspend/resume.
-The X200 Libreboot path and Chalk runtime remain unverified.
+The X200 Libreboot path and new Chalk desktop components remain unverified.
 
 ## License
 

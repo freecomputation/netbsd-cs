@@ -11,6 +11,7 @@ source)
     [ "$(git -C "$dir" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3 ] || { echo 'Unexpected upstream revision; refusing patch.' >&2; exit 1; }
     git -C "$dir" apply --check "$root/config/chalk/0001-interaction.patch"
     git -C "$dir" apply "$root/config/chalk/0001-interaction.patch"
+    /usr/pkg/bin/python3.13 "$root/config/chalk/brand.py" "$dir"
     echo "Chalk derivative source ready: $dir"
     echo 'Stock Window Maker remains installed. See csupdate chalk help.'
     ;;
@@ -47,6 +48,7 @@ build)
     [ "$(git -C "$work/source" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3 ] || { echo 'Unexpected upstream revision; refusing build.' >&2; exit 1; }
     run git -C "$work/source" apply --check "$root/config/chalk/0001-interaction.patch"
     run git -C "$work/source" apply "$root/config/chalk/0001-interaction.patch"
+    run /usr/pkg/bin/python3.13 "$root/config/chalk/brand.py" "$work/source"
     run git -C "$work/source" diff --check
     cd "$work/source"
     export PKG_CONFIG_PATH=/usr/pkg/lib/pkgconfig:/usr/pkg/share/pkgconfig:/usr/X11R7/lib/pkgconfig
@@ -63,7 +65,8 @@ build)
     echo 'Version check passed; graphical runtime has NOT been validated.'
     echo 'Your current desktop and session configuration have not been changed.'
     ;;
+ui|appearance) exec sh "$root/libexec/cs-chalk-ui" "$root" "$action";;
 enable|disable|status) exec sh "$root/libexec/cs-chalk-session" "$root" "$action" "${3:-}";;
 help) cat "$root/docs/chalk.md";;
-*) echo 'Usage: csupdate chalk source|build|enable [BUILD]|disable|status|help' >&2; exit 2;;
+*) echo 'Usage: csupdate chalk source|build|ui|appearance|enable [BUILD]|disable|status|help' >&2; exit 2;;
 esac

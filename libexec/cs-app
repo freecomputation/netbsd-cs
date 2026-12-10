@@ -3,12 +3,7 @@ set -eu
 root=$1; app=$2
 [ "$(id -u)" != 0 ] || { echo 'Launch as your normal user.' >&2; exit 1; }
 term() {
-    if command -v xfce4-terminal >/dev/null 2>&1; then
-        if [ "$#" -eq 0 ]; then exec xfce4-terminal; fi
-        exec xfce4-terminal --hold --execute "$@"
-    fi
-    if [ "$#" -eq 0 ]; then exec xterm -bg '#151b20' -fg '#d8dfcf'; fi
-    exec xterm -bg '#151b20' -fg '#d8dfcf' -hold -e "$@"
+    exec sh "$root/libexec/cs-ledger" "$root" "$@"
 }
 web() {
     if command -v firefox >/dev/null 2>&1; then exec firefox "$@"; fi
@@ -20,7 +15,13 @@ files) if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$HOME"; else te
 panel) exec /usr/local/bin/csupdate panel;;
 graphics) term /usr/local/bin/csupdate graphics;;
 controls) term more "$root/docs/desktop.md";;
-terminal) term;;
+terminal|ledger) term;;
+stock-terminal) exec /usr/X11R7/bin/xterm;;
+launcher|settings) exec sh "$root/libexec/cs-chalk-ui" "$root" "$app";;
+appearance) exec sh "$root/libexec/cs-chalk-ui" "$root" appearance;;
+stock-settings) exec /usr/pkg/bin/WPrefs;;
+controls-safe) term /usr/local/bin/csupdate controls safe;;
+controls-apply) term /usr/local/bin/csupdate controls apply;;
 manual) term man man;;
 top) term top;;
 firefox) web;;

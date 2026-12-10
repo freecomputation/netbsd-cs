@@ -20,6 +20,7 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/chalk" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3
           git -C "$RUNNER_TEMP/chalk" apply --check "$GITHUB_WORKSPACE/config/chalk/0001-interaction.patch"
           git -C "$RUNNER_TEMP/chalk" apply "$GITHUB_WORKSPACE/config/chalk/0001-interaction.patch"
+          python3 "$GITHUB_WORKSPACE/config/chalk/brand.py" "$RUNNER_TEMP/chalk"
           git -C "$RUNNER_TEMP/chalk" diff --check
       - name: Compile derivative (Linux host only)
         run: |
@@ -28,4 +29,4 @@ jobs:
           ./configure --disable-animations --prefix="$RUNNER_TEMP/chalk-install"
           make -j2
           make install
-          "$RUNNER_TEMP/chalk-install/bin/wmaker" --version
+          "$RUNNER_TEMP/chalk-install/bin/wmaker" --version | grep -F "Chalk 0.1"

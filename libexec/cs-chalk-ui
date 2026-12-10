@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+root=$1; action=$2
+[ "$(id -u)" != 0 ] || { echo 'Run as ordinary user.' >&2; exit 1; }
+state="$HOME/.netbsd-cs-chalk"
+case "$action" in
+ui)
+    umask 077
+    [ ! -L "$state" ] || exit 1
+    mkdir -p "$state"
+    tmp=$(mktemp -d "$state/ui-build.XXXXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    cc -std=c99 -Wall -Wextra -Werror -I/usr/X11R7/include "$root/config/chalk/ui.c" -L/usr/X11R7/lib -Wl,-rpath,/usr/X11R7/lib -lX11 -o "$tmp/ui"
+    "$tmp/ui" --version
+    mv -f "$tmp/ui" "$state/ui"
+    touch "$state/ui-enabled"
+    echo 'Native Chalk components built. Run csupdate panel or launch launcher/settings.'
+    ;;
+appearance)
+    [ -n "${DISPLAY:-}" ] || exit 1
+    tmp=$(mktemp)
+    trap 'rm -f "$tmp"' EXIT
+    # Preserve current background. This is a decoration-only operation.
+    sed '/WorkspaceBack[[:space:]]*=/d' "$root/config/Chalk.style" > "$tmp"
+    /usr/pkg/bin/setstyle "$tmp"
+    ;;
+panel|launcher|settings)
+    [ -x "$state/ui" ] || { echo 'First run csupdate chalk ui.' >&2; exit 1; }
+    exec "$state/ui" "$action"
+    ;;
+*) exit 2;;
+esac
