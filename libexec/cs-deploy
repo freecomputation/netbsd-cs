@@ -71,6 +71,8 @@ wallpaper=/usr/local/share/netbsd-cs/wallpaper.png
 test -s "$state/revisions/$rev/docs/assets/wallpaper.png"
 install -m 644 "$state/revisions/$rev/docs/assets/wallpaper.png" "$state/lock/wallpaper.png"
 mv -f "$state/lock/wallpaper.png" "$wallpaper"
+[ ! -L /usr/local/share/netbsd-cs/render-wallpaper.py ] || exit 1
+install -m 644 "$state/revisions/$rev/config/render-wallpaper.py" /usr/local/share/netbsd-cs/render-wallpaper.py
 # Copy only missing defaults. No existing home or skeleton file is overwritten.
 copy_new() {
     [ ! -e "$2" ] && [ ! -L "$2" ] || return 0

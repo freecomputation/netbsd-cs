@@ -20,10 +20,15 @@ Window Maker's EWMH features must be verified on the target machine.
 The bundled NetBSD-CS artwork is installed at
 `/usr/local/share/netbsd-cs/wallpaper.png`. New Window Maker profiles
 started with the supplied .xinitrc receive it automatically. Applying
-the Chalk style sets the same background on existing profiles; the
-original PNG is scaled proportionally with smooth interpolation and a dark
-surround when needed.
-No network connection is needed. Existing users can run:
+the Chalk style prepares an RGB PPM at the current X11 screen dimensions
+using Lanczos resampling. The source PNG is never changed. The image
+fills the screen without stretching; a small centered crop is used
+when aspect ratios differ. Window Maker displays the resulting pixmap
+without its own scaling or PNG decoding. No display gamma or brightness
+settings are changed. The generated image is cached under
+~/.netbsd-cs-wallpaper; reapply after changing screen resolution.
+No network connection is needed once the required pkgsrc Pillow package
+is installed. Existing users can run:
 
     csupdate desktop apply
 

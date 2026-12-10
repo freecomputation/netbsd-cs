@@ -4,6 +4,6 @@
 wallpaper=/usr/local/share/netbsd-cs/wallpaper.png
 defaults="${GNUSTEP_USER_ROOT:-$HOME/GNUstep}/Defaults"
 if [ ! -e "$defaults/WindowMaker" ] && [ -r "$wallpaper" ]; then
-    mkdir -p "$defaults" && /usr/pkg/bin/wmsetbg -u -a -S -b black "$wallpaper" || :
+    mkdir -p "$defaults" && /usr/pkg/bin/python3.13 /usr/local/share/netbsd-cs/render-wallpaper.py seed "$wallpaper" || :
 fi
 exec /usr/pkg/bin/wmaker

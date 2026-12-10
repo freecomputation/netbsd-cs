@@ -9,6 +9,7 @@ windowmaker
 lua54
 guile30
 python313
+py313-Pillow
 ocaml
 sbcl
 rust

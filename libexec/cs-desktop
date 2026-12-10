@@ -20,13 +20,13 @@ apply)
         getstyle > "$backup/style"
     fi
     [ -s "$backup/style" ] || { echo 'Style backup missing; refusing changes.' >&2; exit 1; }
-    tmp=$(mktemp "$dir/.cs-menu.XXXXXXXX")
-    trap 'rm -f "$tmp"' EXIT
-    cat "$root/config/WMRootMenu" > "$tmp"
-    mv -f "$tmp" "$menu"
-    setstyle "$root/config/Chalk.style"
-    # Use the original PNG with smooth interpolation, including after login.
-    wmsetbg -u -a -S -b black /usr/local/share/netbsd-cs/wallpaper.png
+    # Render before changing any live desktop setting; do not use wmsetbg -u.
+    stage=$(mktemp -d "$dir/.cs-desktop.XXXXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+    /usr/pkg/bin/python3.13 "$root/config/render-wallpaper.py" style "$root/docs/assets/wallpaper.png" "$root/config/Chalk.style" > "$stage/Chalk.style"
+    cat "$root/config/WMRootMenu" > "$stage/WMRootMenu"
+    setstyle "$stage/Chalk.style"
+    mv -f "$stage/WMRootMenu" "$menu"
     echo 'Desktop applied. Log out and back in if the root menu has not refreshed.'
     ;;
 restore)
