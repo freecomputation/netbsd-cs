@@ -13,5 +13,5 @@
   HighlightColor = "#43645d";
   HighlightTextColor = "#ffffff";
   IconBack = (solid, "#39464d");
-  WorkspaceBack = (solid, "#19282b");
+  WorkspaceBack = (mpixmap, "/usr/local/share/netbsd-cs/wallpaper.png", "#151821");
 }

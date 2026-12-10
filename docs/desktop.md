@@ -15,6 +15,20 @@ Use Files to open the standalone PCManFM file manager. It does not manage the
 desktop background. The panel lists windows, a clock and tray; support for
 Window Maker's EWMH features must be verified on the target machine.
 
+## Default wallpaper
+
+The bundled NetBSD-CS artwork is installed at
+`/usr/local/share/netbsd-cs/wallpaper.png`. New Window Maker profiles
+started with the supplied .xinitrc receive it automatically. Applying
+the Chalk style sets the same background on existing profiles; the
+image is scaled proportionally with a dark surround when needed.
+No network connection is needed. Existing users can run:
+
+    csupdate desktop apply
+
+The original menu and style remain recoverable with
+`csupdate desktop restore`.
+
 ## Controls
 
 - Click a window to focus. Drag its title bar to move.

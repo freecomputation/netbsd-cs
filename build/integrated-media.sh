@@ -19,6 +19,7 @@ mkdir "$out/staging"
 cp -R "$bundle/." "$out/staging/"
 cp "$root/scripts/finish-install.sh" "$out/staging/"
 cp -R "$root/config" "$root/research" "$out/staging/"
+cp "$root/docs/assets/wallpaper.png" "$out/staging/wallpaper.png"
 (cd "$out/staging"; tar -cf "$out/bundle.tar" .)
 cd "$src"
 ./build.sh -U -u -x -X "$xsrc" -m amd64 -j "${JOBS:-2}" -O "$out/obj" -R "$out/release" -V INSTIMAGEMB="$size" tools release

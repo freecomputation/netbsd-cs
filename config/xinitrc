@@ -1,3 +1,9 @@
 #!/bin/sh
 /usr/X11R7/bin/xsetroot -solid '#28343b'
+# Seed the default background only for a fresh Window Maker profile.
+wallpaper=/usr/local/share/netbsd-cs/wallpaper.png
+defaults="${GNUSTEP_USER_ROOT:-$HOME/GNUstep}/Defaults"
+if [ ! -e "$defaults/WindowMaker" ] && [ -r "$wallpaper" ]; then
+    mkdir -p "$defaults" && /usr/pkg/bin/wmsetbg -u -a -b '#151821' "$wallpaper" || :
+fi
 exec /usr/pkg/bin/wmaker

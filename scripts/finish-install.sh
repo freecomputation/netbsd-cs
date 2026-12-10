@@ -13,6 +13,7 @@ cp config/xinitrc /etc/skel/.xinitrc
 chmod 644 /etc/skel/.xinitrc
 cp config/emacs.el /etc/skel/.emacs
 cp -R research /usr/local/share/netbsd-cs/
+install -m 644 wallpaper.png /usr/local/share/netbsd-cs/wallpaper.png
 for d in algorithms architecture operating-systems languages mathematics formal-methods parallel-computing networking cryptography papers; do
     mkdir -p "/etc/skel/computation/$d"
 done
