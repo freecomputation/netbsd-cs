@@ -23,7 +23,7 @@ manager. There is no stable release yet.
 | NetBSD-CS integrated USB image (.img.gz) | [Candidate artifact](https://github.com/freecomputation/netbsd-cs/actions/runs/48454667919/artifacts/16366227942) · [Build record](https://github.com/freecomputation/netbsd-cs/actions/runs/48454667919) | Experimental; image build succeeded, installation not certified |
 | Latest candidate builds | [Candidate image workflow](https://github.com/freecomputation/netbsd-cs/actions/workflows/candidate.yml) | Choose a successful run with the candidate artifact |
 | Official NetBSD 11.1 amd64 BIOS USB image | [Download .img.gz](https://cdn.netbsd.org/pub/NetBSD/images/11.1/NetBSD-11.1-amd64-bios-install.img.gz) · [Official image directory and checksums](https://cdn.netbsd.org/pub/NetBSD/images/11.1/) | Upstream installer; install NetBSD-CS afterward |
-| Permanent releases | [GitHub Releases](https://github.com/freecomputation/netbsd-cs/releases) | No published release at the time of writing |
+| Permanent releases | [GitHub Releases](https://github.com/freecomputation/netbsd-cs/releases) | Permanent downloads appear here when published |
 
 The candidate artifact is a ZIP containing
 `NetBSD-CS-11.1-amd64-bios-candidate.img.gz`, `SHA512`, and `packages.lock`.
@@ -57,7 +57,7 @@ for the online installation route.
 
 A checksum shipped alongside an unsigned candidate detects corruption but
 does not independently authenticate its publisher. No signed stable image is
-currently supplied by this project.
+currently supplied by this project. Maintainers can follow the [image publication guide](docs/releases.md) to publish a checked, explicitly experimental candidate as a permanent prerelease.
 
 ## 2. Install the operating system
 

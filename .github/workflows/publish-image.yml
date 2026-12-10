@@ -1,0 +1,78 @@
+name: Publish experimental image
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Candidate image workflow run ID
+        required: true
+        default: '48454667919'
+        type: string
+      confirm:
+        description: Type PUBLISH-UNTESTED to publish a clearly labeled prerelease
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-image
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - name: Verify build provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$CONFIRM" == PUBLISH-UNTESTED ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .name == "Candidate image" and
+            .path == ".github/workflows/candidate.yml" and
+            .head_branch == "main" and
+            .head_repository.full_name == $repo and
+            .status == "completed" and .conclusion == "success"
+          ' "$RUNNER_TEMP/run.json" >/dev/null
+          sha=$(jq -r .head_sha "$RUNNER_TEMP/run.json")
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          printf 'SOURCE_SHA=%s\nRELEASE_TAG=candidate-%s\n' "$sha" "$RUN_ID" >> "$GITHUB_ENV"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" |
+            jq -e '[.artifacts[] | select(.name == "netbsd-cs-UNTESTED-candidate" and .expired == false)] | length == 1' >/dev/null
+      - name: Download and verify image
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/candidate"
+          mkdir "$dir"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name netbsd-cs-UNTESTED-candidate --dir "$dir"
+          cd "$dir"
+          image=NetBSD-CS-11.1-amd64-bios-candidate.img.gz
+          for file in "$image" packages.lock SHA512; do
+            [[ -f "$file" && ! -L "$file" && -s "$file" ]]
+          done
+          [[ $(find . -mindepth 1 -maxdepth 1 | wc -l) -eq 3 ]]
+          # Compare exact expected checksum manifest without following arbitrary paths.
+          sha512sum "$image" packages.lock > SHA512.expected
+          cmp SHA512 SHA512.expected
+          rm SHA512.expected
+          gzip -t "$image"
+          [[ $(stat -c %s "$image") -lt 2147483648 ]]
+      - name: Publish immutable candidate prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/candidate"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite assets.'
+            exit 1
+          fi
+          printf 'EXPERIMENTAL / UNTESTED INSTALLATION IMAGE\n\nSource revision: %s\nBuild: https://github.com/%s/actions/runs/%s\n\nBuild completed successfully and packaged SHA-512 checksums match. This does not establish installation, boot, hardware compatibility, security or release-signature validation. Back up your data and verify the image before use. Do not use on production systems.\n\nSee the repository README for installation instructions.\n' "$SOURCE_SHA" "$GITHUB_REPOSITORY" "$RUN_ID" > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "NetBSD-CS experimental image $RUN_ID" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease --latest=false NetBSD-CS-11.1-amd64-bios-candidate.img.gz SHA512 packages.lock
