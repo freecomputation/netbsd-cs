@@ -10,5 +10,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y libx11-dev bash
+      - run: sudo apt-get update && sudo apt-get install -y libx11-dev libpango1.0-dev libcairo2-dev pkg-config bash xvfb xauth xdotool xfonts-base
       - run: PATH=/usr/bin:$PATH sh tests/check.sh
+      - run: xvfb-run -a -s "-screen 0 420x300x24" sh tests/chalk-launcher.sh

@@ -10,7 +10,7 @@ ui)
     mkdir -p "$state"
     tmp=$(mktemp -d "$state/ui-build.XXXXXXXX")
     trap 'rm -rf "$tmp"' EXIT
-    cc -std=c99 -Wall -Wextra -Werror -I/usr/X11R7/include "$root/config/chalk/ui.c" -L/usr/X11R7/lib -Wl,-rpath,/usr/X11R7/lib -lX11 -o "$tmp/ui"
+    sh "$root/config/chalk/build-ui.sh" "$tmp/ui"
     "$tmp/ui" --version
     mv -f "$tmp/ui" "$state/ui"
     touch "$state/ui-enabled"

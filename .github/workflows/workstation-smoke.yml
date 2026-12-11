@@ -5,12 +5,15 @@ on:
     paths:
       - 'install.sh'
       - 'libexec/**'
+      - 'config/chalk/**'
+      - 'research/**'
+      - 'packages/**'
       - '.github/workflows/workstation-smoke.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: workstation-smoke
+  group: workstation-smoke-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   install:
@@ -42,9 +45,15 @@ jobs:
             csupdate doctor
             csupdate check
             test "$(cat /var/db/netbsd-cs/current)" = "$GITHUB_SHA"
-            test -d "$(csupdate resources)"
+            test -s "$(csupdate resources)/library.html"
             useradd -m -s /bin/sh csstudent
-            su -l csstudent -c '/usr/local/bin/csupdate init'
+            su -l csstudent -c '/usr/local/bin/csupdate init && /usr/local/bin/csupdate lab'
+            su -l csstudent -c '/usr/local/bin/csupdate chalk ui'
+            command -v viewnior
+            /usr/pkg/bin/fc-list : family > /tmp/workstation-fonts
+            grep -F 'Noto Color Emoji' /tmp/workstation-fonts
+            grep -F 'Noto Sans CJK' /tmp/workstation-fonts
+            grep -F 'DejaVu Sans Mono' /tmp/workstation-fonts
             su -l csstudent -c 'printf "personal\n" > "$HOME/.emacs"'
             printf 'yes\n' | sh install.sh --apply
             su -l csstudent -c '/usr/local/bin/csupdate init && test "$(cat "$HOME/.emacs")" = personal && test -d "$HOME/computation/algorithms"'

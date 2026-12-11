@@ -18,6 +18,7 @@ apply|safe)
     wdwrite WindowMaker WindowTitleMinHeight 26
     wdwrite WindowMaker WindowTitleMaxHeight 32
     wdwrite WindowMaker WindowTitleBalloons YES
+    wdwrite WindowMaker RootMenuKey 'Mod4+space'
     wdwrite WindowMaker MaximizeKey 'Mod1+F10'
     wdwrite WindowMaker MoveResizeKey 'Mod1+F8'
     wdwrite WindowMaker CloseKey 'Mod1+F4'
@@ -29,7 +30,7 @@ apply|safe)
         wdwrite WindowMaker OpaqueResize YES
     fi
     echo 'Controls written. Use Restart Window Maker from the menu, or log out and in.'
-    echo 'Alt+F10 maximize; Alt+F8 keyboard move/resize; Alt+F4 close.'
+    echo 'Windows+Space applications, Alt+F10 maximize, Alt+F8 move/resize, Alt+F4 close.'
     ;;
 restore)
     [ -s "$backup" ] && [ ! -L "$backup" ] || { echo 'No saved controls.'; exit 1; }

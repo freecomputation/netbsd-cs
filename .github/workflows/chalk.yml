@@ -13,20 +13,23 @@ jobs:
       - name: Build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool pkg-config gettext texinfo libx11-dev libxext-dev libxmu-dev libxpm-dev libxft-dev libfontconfig1-dev libxinerama-dev libxrandr-dev libxrender-dev libjpeg-dev libpng-dev libtiff-dev libgif-dev libbsd-dev
+          sudo apt-get install -y autoconf automake libtool pkg-config gettext texinfo libx11-dev libxext-dev libxmu-dev libxpm-dev libxft-dev libfontconfig1-dev libxinerama-dev libxrandr-dev libxrender-dev libjpeg-dev libpng-dev libtiff-dev libgif-dev libbsd-dev libpango1.0-dev xvfb xauth xdotool x11-utils xfonts-base
       - name: Fetch pinned upstream and apply derivative
         run: |
           git clone --branch wmaker-0.96.0 --single-branch https://github.com/window-maker/wmaker.git "$RUNNER_TEMP/chalk"
           test "$(git -C "$RUNNER_TEMP/chalk" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3
-          git -C "$RUNNER_TEMP/chalk" apply --check "$GITHUB_WORKSPACE/config/chalk/0001-interaction.patch"
-          git -C "$RUNNER_TEMP/chalk" apply "$GITHUB_WORKSPACE/config/chalk/0001-interaction.patch"
+          for patch in "$GITHUB_WORKSPACE"/config/chalk/0*.patch; do
+            git -C "$RUNNER_TEMP/chalk" apply "$patch"
+          done
           python3 "$GITHUB_WORKSPACE/config/chalk/brand.py" "$RUNNER_TEMP/chalk"
           git -C "$RUNNER_TEMP/chalk" diff --check
       - name: Compile derivative (Linux host only)
         run: |
           cd "$RUNNER_TEMP/chalk"
           sh autogen.sh
-          ./configure --disable-animations --prefix="$RUNNER_TEMP/chalk-install"
+          ./configure --enable-pango --disable-animations --prefix="$RUNNER_TEMP/chalk-install"
           make -j2
           make install
           "$RUNNER_TEMP/chalk-install/bin/wmaker" --version | grep -F "Chalk 0.1"
+      - name: Test Windows shortcut and title-bar buttons
+        run: xvfb-run -a -s "-screen 0 900x650x24" sh tests/chalk-window-controls.sh "$RUNNER_TEMP/chalk-install/bin/wmaker"

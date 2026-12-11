@@ -16,6 +16,12 @@ The Libreboot X200 and the integrated offline image are still validation targets
 Chalk, our source-level Window Maker derivative, has run on a development T420
 using a private build. There is no stable release yet.
 
+| Start here | Where to go |
+|---|---|
+| Install on a BIOS machine | [Download an installation image](#download-an-installation-image) |
+| Try the native desktop | [Chalk launcher and panel](#chalk-our-native-desktop) |
+| Explore the scientific tools | [Reading Room](research/library.html) and [laboratory catalogue](research/README.md) |
+
 ## Download an installation image
 
 | Image | Download | Status |
@@ -175,9 +181,9 @@ csupdate desktop apply
 csupdate controls apply
 ```
 
-Restart Window Maker or log out and back in. Right-click the desktop to open
-the application menu. Use Alt+F4 to close, Alt+F10 to maximize, and Alt+F8 to
-enter keyboard move/resize (Ctrl+arrow to resize on stock Window Maker).
+Restart Window Maker or log out and back in. Use **Windows+Space** or
+right-click the desktop to open the application menu. Use Alt+F4 to close,
+Alt+F10 to maximize, and Alt+F8 to enter keyboard move/resize (Ctrl+arrow to resize on stock Window Maker).
 The R/M persistent resize/move mode belongs to the experimental Chalk source
 derivative, not the stock binary. See [desktop conventions](docs/desktop.md).
 
@@ -199,15 +205,18 @@ exit
 
 Choose only the applications you need. Approve each package transaction after
 review. Firefox, Dillo and Lynx are available as optional browsers.
-Ledger is our terminal front end using native XTerm and Bash.
+Ledger uses native XTerm and Bash. Press **Tab** to complete commands and
+paths. Try typing `csupdate chalk bu` or `csupdate lab ins` and pressing Tab.
+The workstation includes Bash completion scripts for tools such as Git.
+On an older installation, run `csupdate terminal` as root to add them.
 The optional tint2 panel and PCManFM file manager are transitional components,
 not the final Chalk desktop architecture.
 
-As your ordinary user, reapply the menu with `csupdate desktop apply`. The
-optional panel starts from **Desktop > Start taskbar**. The Wi-Fi manager
-uses existing NetBSD services; see [network setup](docs/network.md) for
-control-socket permissions and connection recovery. Installation does not
-change a working network configuration.
+As your ordinary user, use `csupdate desktop menu` to refresh the application
+menu. Open **Files** for PCManFM or run `tint2` from a terminal if you installed
+the optional desktop tools. The Wi-Fi manager uses existing NetBSD services.
+See [network setup](docs/network.md) for control-socket permissions and
+connection recovery.
 
 ## 6. Use your scientific workstation
 
@@ -223,9 +232,20 @@ papers/
 The installed scientific profile includes C/C++, Git, Emacs, Python, Rust,
 OCaml, Common Lisp, Scheme, Lua, Maxima, Octave, PARI/GP, Z3, Open MPI,
 Graphviz and SQLite. Package availability depends on the configured repository.
-Run `csupdate resources` for the versioned local handbook, examples and
-script-free reading room. Copy exercises into your personal workspace before
-editing. External textbooks are links, not bundled offline copies.
+Open **Research → Reading Room** from the desktop menu, or run
+`csupdate launch reading-room`. With Dillo, Firefox or Lynx installed, the
+Reading Room opens locally and links to the handbook, source examples and
+online references. Without a browser, Ledger opens the text catalogue.
+
+```sh
+csupdate lab --list
+csupdate lab insertion invariant
+csupdate lab
+```
+
+The runner reports passed and failed experiments and missing tools. Run
+`csupdate resources` to locate the bundled sources, then copy exercises into
+your personal workspace before editing.
 
 ## 7. Update and maintain NetBSD-CS
 
@@ -260,7 +280,7 @@ Useful commands:
 |---|---|---|
 | csupdate status | User | Active revision and base OS |
 | csupdate doctor | User | Installed tools and hardware |
-| csupdate lab | User | Functional scientific experiments |
+| csupdate lab [LAB ...] | User | Run all or selected scientific experiments |
 | csupdate graphics | User | Read-only X11 graphics diagnostics |
 | csupdate network status | User | Interfaces, routes and Wi-Fi status |
 | csupdate controls safe | User | Conservative outline move/resize |
@@ -278,6 +298,22 @@ clear a TPM, or flash firmware to work around a package or installer failure.
 
 ## Chalk: our native desktop
 
+Use **Windows+Space** for the application menu. In the Chalk build, the dash
+button minimizes a window and the square beside Close maximizes it or restores
+its previous size. Open **Image Viewer** from the menu or run
+`csupdate launch images "/path/to/image.png"` to open a local image in Viewnior.
+
+The workstation includes DejaVu and Noto fonts with wide script coverage,
+CJK glyphs, and color emoji. Chalk uses Pango for text layout and font fallback
+in title bars and the panel. Emoji appearance in other apps depends on their
+renderers.
+
+From a running Window Maker session, run `csupdate chalk ui` as your ordinary
+user to build the X11 components. Open the launcher with
+`csupdate launch launcher` or with **Ctrl+Alt+Space** after applying the Chalk
+menu. Try searching for `research`, `number theory`, or `wifi`. Run
+`csupdate panel` to open the task and status panel.
+
 Chalk is a maintained source-level derivative of Window Maker 0.96.0.
 Its first C changes add larger resize targets, predictable double-click
 maximize and persistent keyboard resize. The patched source can be prepared
@@ -285,7 +321,11 @@ with `csupdate chalk source` by an ordinary user. The experimental
 `csupdate chalk build` command attempts a native build into a private directory
 without altering the running desktop. Use `csupdate chalk enable` to select a
 completed private build for the next login and `csupdate chalk disable` to
-return to stock. This is experimental; do not overwrite the system Window Maker.
+return to stock. Existing Chalk users should rebuild with `csupdate chalk build`,
+run `csupdate chalk ui`, then run `csupdate chalk enable` and log back in.
+Use `csupdate desktop menu` for the refreshed menu and `csupdate controls apply`
+to set Windows+Space in existing preferences. This is experimental; do not
+overwrite the system Window Maker.
 See the [Chalk architecture and validation plan](docs/chalk.md).
 
 We aim to own the desktop interaction model, task switcher, launcher, settings,
@@ -304,7 +344,9 @@ the core desktop. Modern browsers are available by choice.
 
 Release gates include offline VM installation, boot from the installed disk,
 scientific toolchain tests, real hardware networking/graphics, and suspend/resume.
-The X200 Libreboot path and new Chalk desktop components remain unverified.
+The X200 Libreboot path and Chalk desktop integration on NetBSD hardware remain
+validation targets. Host CI also exercises launcher interaction in a virtual
+X11 display.
 
 ## License
 
