@@ -9,8 +9,9 @@ source)
     mkdir -p "$(dirname "$dir")"
     git clone --branch wmaker-0.96.0 --single-branch https://github.com/window-maker/wmaker.git "$dir"
     [ "$(git -C "$dir" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3 ] || { echo 'Unexpected upstream revision; refusing patch.' >&2; exit 1; }
-    git -C "$dir" apply --check "$root/config/chalk/0001-interaction.patch"
-    git -C "$dir" apply "$root/config/chalk/0001-interaction.patch"
+    for patch in "$root"/config/chalk/0*.patch; do
+        git -C "$dir" apply "$patch"
+    done
     /usr/pkg/bin/python3.13 "$root/config/chalk/brand.py" "$dir"
     echo "Chalk derivative source ready: $dir"
     echo 'Stock Window Maker remains installed. See csupdate chalk help.'
@@ -46,8 +47,9 @@ build)
     }
     run git clone --branch wmaker-0.96.0 --single-branch https://github.com/window-maker/wmaker.git "$work/source"
     [ "$(git -C "$work/source" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3 ] || { echo 'Unexpected upstream revision; refusing build.' >&2; exit 1; }
-    run git -C "$work/source" apply --check "$root/config/chalk/0001-interaction.patch"
-    run git -C "$work/source" apply "$root/config/chalk/0001-interaction.patch"
+    for patch in "$root"/config/chalk/0*.patch; do
+        run git -C "$work/source" apply "$patch"
+    done
     run /usr/pkg/bin/python3.13 "$root/config/chalk/brand.py" "$work/source"
     run git -C "$work/source" diff --check
     cd "$work/source"
@@ -55,7 +57,7 @@ build)
     export CPPFLAGS="-I/usr/pkg/include -I/usr/X11R7/include"
     export LDFLAGS="-L/usr/pkg/lib -Wl,-rpath,/usr/pkg/lib -L/usr/X11R7/lib -Wl,-rpath,/usr/X11R7/lib"
     run sh autogen.sh
-    run ./configure --disable-animations --prefix="$prefix" --x-includes=/usr/X11R7/include --x-libraries=/usr/X11R7/lib
+    run ./configure --enable-pango --disable-animations --prefix="$prefix" --x-includes=/usr/X11R7/include --x-libraries=/usr/X11R7/lib
     run gmake -j2
     run gmake install
     mkdir "$work/test-home"

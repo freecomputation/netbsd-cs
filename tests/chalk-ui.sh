@@ -2,7 +2,7 @@
 set -eu
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-case "$(uname -s)" in NetBSD) cc -std=c99 -Wall -Wextra -Werror -I/usr/X11R7/include config/chalk/ui.c -L/usr/X11R7/lib -lX11 -o "$tmp/ui";; *) cc -std=c99 -Wall -Wextra -Werror config/chalk/ui.c -lX11 -o "$tmp/ui";; esac
+sh config/chalk/build-ui.sh "$tmp/ui"
 "$tmp/ui" --version | grep -F 'Chalk desktop components 0.1'
 sh -n libexec/cs-ledger
 sh -n libexec/cs-chalk-ui
@@ -25,3 +25,26 @@ HOME="$tmp/ledger-home" bash --noprofile --norc -c '
     history -r "$HISTFILE"
     history | grep -q ledger-history-regression-unique
 '
+
+# The Ledger profile registers completion independently of the optional package.
+HOME="$tmp/ledger-home" bash --noprofile --norc -c '
+    source config/chalk/ledger.bashrc
+    csupdate() { printf "%s\n" "insertion C sort" "invariant SMT"; }
+    complete -p csupdate | grep -q _ledger_complete_csupdate
+    COMP_WORDS=(csupdate ch); COMP_CWORD=1; _ledger_complete_csupdate
+    [[ ${COMPREPLY[*]} == "check chalk" ]] || exit 1
+    COMP_WORDS=(csupdate chalk bu); COMP_CWORD=2; _ledger_complete_csupdate
+    [[ ${COMPREPLY[*]} == build ]] || exit 1
+    COMP_WORDS=(csupdate lab insertion inv); COMP_CWORD=3; _ledger_complete_csupdate
+    [[ ${COMPREPLY[*]} == invariant ]]
+'
+
+if [ "$(id -u)" -ne 0 ]; then
+    mkdir "$tmp/viewer"
+    cat > "$tmp/viewer/viewnior" <<'STUB'
+#!/bin/sh
+[ "$#" -eq 2 ] && [ "$1" = -- ] && [ "$2" = 'photo with spaces.png' ]
+STUB
+    chmod +x "$tmp/viewer/viewnior"
+    PATH="$tmp/viewer:$PATH" sh libexec/cs-app "$PWD" images 'photo with spaces.png'
+fi

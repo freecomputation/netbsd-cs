@@ -2,6 +2,7 @@
   ("Ledger", SHORTCUT, "Control+Mod1+t", EXEC, "/usr/local/bin/csupdate launch terminal"),
   ("Applications", SHORTCUT, "Control+Mod1+space", EXEC, "/usr/local/bin/csupdate launch launcher"),
   ("Files", SHORTCUT, "Control+Mod1+e", EXEC, "/usr/local/bin/csupdate launch files"),
+  ("Image Viewer", EXEC, "/usr/local/bin/csupdate launch images"),
   ("Programming",
     ("Emacs", EXEC, "/usr/local/bin/csupdate launch emacs"),
     ("Python", EXEC, "/usr/local/bin/csupdate launch python"),

@@ -42,10 +42,11 @@ csupdate chalk disable      Select stock Window Maker for next login (user)
 csupdate chalk status       Show selected session and build (user)
 csupdate chalk help         Derivative design and validation guide
 csupdate launch APP         Open an application or local resource (user)
+csupdate launch images [PATH]  Open the image viewer (user)
 csupdate lab [LAB ...]      Run all or selected local experiments
 csupdate lab --list         List experiment IDs
 csupdate browser dillo|lynx|firefox  Install selected browser (root)
-csupdate terminal           Launch Ledger (user); install Bash (root)
+csupdate terminal           Launch Ledger (user); install Bash and completion (root)
 csupdate network install    Install Wi-Fi manager (root)
 csupdate network status     Show network interfaces and routes
 csupdate network help       Show Wi-Fi manager configuration
@@ -150,7 +151,11 @@ controls) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-controls" "$2";;
 graphics) exec sh "$root/libexec/cs-graphics";;
 panel) exec sh "$root/libexec/cs-panel" "$root" start;;
 chalk) [ "$#" -ge 2 ] && [ "$#" -le 3 ] || exit 2; [ "$#" -eq 2 ] || [ "$2" = enable ] || exit 2; exec sh "$root/libexec/cs-chalk" "$root" "$2" "${3:-}";;
-launch) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-app" "$root" "$2";;
+launch)
+    [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$2" = images ]; } || exit 2
+    shift
+    exec sh "$root/libexec/cs-app" "$root" "$@"
+    ;;
 lab) [ "$(id -u)" != 0 ] || { echo 'Run labs as your ordinary user.' >&2; exit 1; }; shift; exec sh "$root/libexec/cs-labs" "$root" "$@";;
 browser)
     require_root
@@ -165,9 +170,9 @@ terminal)
     [ "$#" -eq 1 ] || exit 2
     if [ "$(id -u)" != 0 ]; then exec sh "$root/libexec/cs-ledger" "$root"; fi
     require_root; lock
-    confirm 'Install Bash for Ledger command history?'
+    confirm 'Install Bash and programmable completion for Ledger?'
     pkgin update
-    pkgin install bash
+    pkgin install bash bash-completion
     ;;
 network)
     case "${2:-help}" in

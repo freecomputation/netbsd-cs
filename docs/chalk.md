@@ -6,8 +6,12 @@ Its patch series is maintained in config/chalk; upstream remains attributable.
 Window Maker derivative code is GPL-2.0-or-later. The independent NetBSD-CS
 utilities remain BSD-2-Clause unless otherwise noted.
 
-## First source revision
+## Window controls
 
+* Windows+Space opens the application menu. Run `csupdate controls apply` to
+  apply the binding to existing Window Maker preferences.
+* The dash button minimizes. The square next to Close maximizes or restores a
+  resizable window. The square uses overlapping outlines while maximized.
 * Actual frame geometry: 14 px resize strip, 40 px corner targets.
 * Plain double-click on an unshaded resizable titlebar maximizes or restores.
 * In Alt+F8 mode, R selects persistent resizing; M selects moving.
@@ -20,14 +24,14 @@ utilities remain BSD-2-Clause unless otherwise noted.
 ## Test procedure
 
 csupdate chalk source prepares a patched source checkout, not a binary install.
-CI checks that the patch applies to the pinned source and attempts to compile
-it on Linux. An experimental native NetBSD build is also available:
+CI checks that the patches apply to the pinned source, builds the derivative on
+Linux, and exercises the menu shortcut and window buttons under Xvfb. An experimental native NetBSD build is also available:
 
     csupdate chalk build
 
 Run it as an ordinary user, not root. It checks for the compiler, Git, GNU make,
 Autoconf, Automake, libtoolize, pkg-config, gettext and makeinfo, and needs
-the NetBSD X11 development sets. Additional libraries may be reported by
+the NetBSD X11 development sets and the pkgsrc Pango libraries. Additional libraries may be reported by
 configure. Use pkgin search to locate missing tools and install only reviewed
 packages from your configured repository. No packages are installed by the
 build command itself.
@@ -94,8 +98,10 @@ recovery with stock Window Maker; no regressions on Intel X200/T420.
 
 ## Chalk 0.1 desktop components
 
-Run csupdate chalk ui as your ordinary user to compile the native C/Xlib
-panel, searchable launcher and settings interface into ~/.netbsd-cs-chalk/ui.
+Run `csupdate chalk ui` as your ordinary user to compile the panel, searchable
+launcher and settings into `~/.netbsd-cs-chalk/ui`. The components use X11 for
+windows and Pango with Cairo for text. Window titles use UTF-8 and fall back
+through the installed fonts for other scripts and emoji.
 The panel starts on the next Chalk login after re-running csupdate chalk enable
 (which refreshes the saved session wrapper). Start it manually via csupdate panel
 for a live test. Remove ~/.netbsd-cs-chalk/ui-enabled to disable autostart.
@@ -109,10 +115,13 @@ replacing WPrefs remain future work.
 
 Ledger is the NetBSD-CS terminal front end, using the native XTerm engine and
 Bash for reliable terminal behavior, history and command completion. It is not
-yet an independent terminal emulator. As root, run csupdate terminal to install
-Bash if missing; then use Ledger from the menu or csupdate terminal as a user.
+yet an independent terminal emulator. The workstation includes Bash and
+bash-completion. On an older installation, run `csupdate terminal` as root. Press Tab to complete
+commands, paths, `csupdate` subcommands and lab IDs. The completion
+package adds command-specific suggestions for tools such as Git. Ledger uses
+UTF-8 XTerm. Color and joined emoji display depends on XTerm's renderer.
 History is saved to ~/.netbsd-cs-ledger/history with private permissions. Use Up,
-Down, Ctrl+R and Tab. Commands prefixed by a space are excluded by default;
+Down and Ctrl+R. Commands prefixed by a space are excluded by default;
 never enter credentials as command arguments. Existing shell settings are not
 rewritten. The rescue XTerm remains available. No shell history is retroactively
 reconstructed. The new Chalk branding appears after csupdate chalk build and

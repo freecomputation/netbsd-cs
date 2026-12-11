@@ -1,0 +1,644 @@
+diff --git a/WindowMaker/Defaults/WindowMaker.in b/WindowMaker/Defaults/WindowMaker.in
+index cea46b4d..9b67059e 100644
+--- a/WindowMaker/Defaults/WindowMaker.in
++++ b/WindowMaker/Defaults/WindowMaker.in
+@@ -153,7 +153,7 @@
+ 	FrameFocusedBorderColor = black;
+ 	FrameSelectedBorderColor = white;
+ 	WorkspaceMapBack = (solid, black);
+-	RootMenuKey = F12;
++	RootMenuKey = "Mod4+space";
+ 	WindowListKey = F11;
+ 	WindowMenuKey = "Control+Escape";
+ 	DockRaiseLowerKey = None;
+diff --git a/src/actions.c b/src/actions.c
+index d013d0a2..cc77eb66 100644
+--- a/src/actions.c
++++ b/src/actions.c
+@@ -515,6 +515,7 @@ void wMaximizeWindow(WWindow *wwin, int directions, int head)
+ 	wWindowConfigure(wwin, new_x, new_y, new_width, new_height);
+ 	wWindowSynthConfigureNotify(wwin);
+ 
++	wFrameWindowPaint(wwin->frame);
+ 	WMPostNotificationName(WMNChangedState, wwin, "maximize");
+ }
+ 
+@@ -950,6 +951,7 @@ void wUnmaximizeWindow(WWindow *wwin)
+ 	wWindowConfigure(wwin, x, y, w, h);
+ 	wWindowSynthConfigureNotify(wwin);
+ 
++	wFrameWindowPaint(wwin->frame);
+ 	WMPostNotificationName(WMNChangedState, wwin, "maximize");
+ }
+ 
+diff --git a/src/def_pixmaps.h b/src/def_pixmaps.h
+index 954805bc..27dadf0d 100644
+--- a/src/def_pixmaps.h
++++ b/src/def_pixmaps.h
+@@ -131,19 +131,19 @@ static char *PRED_KILL_XPM[] = {
+ 
+ 
+ static char *PRED_ICONIFY_XPM[] = {
+-    "    10    10        2            1",
++    "10 10 2 1",
+     ". c #000000",
+     "# c None",
+-    "..........",
+-    "..........",
+-    "..........",
+-    ".########.",
+-    ".########.",
+-    ".########.",
+-    ".########.",
+-    ".########.",
+-    ".########.",
+-    ".........."
++    "##########",
++    "##########",
++    "##########",
++    "##########",
++    "##########",
++    "##########",
++    "#........#",
++    "#........#",
++    "##########",
++    "##########"
+ };
+ 
+ static char *NEXT_CLOSE_XPM[] = {
+@@ -328,89 +328,20 @@ static char *NEXT_KILL_XPM[] = {
+ "2w!d=x9yvh"};
+ 
+ static char *NEXT_ICONIFY_XPM[] = {
+-"10 10 72 1",
+-" 	c None",
+-".	c #FCFCFC",
+-"+	c #FAFAFA",
+-"@	c #F8F8F8",
+-"#	c #F6F6F6",
+-"$	c #F2F2F2",
+-"%	c #EFEFEF",
+-"&	c #EAEAEA",
+-"*	c #A6A6A6",
+-"=	c #FEFEFE",
+-"-	c #FDFDFD",
+-";	c #F9F9F9",
+-">	c #E2E2E2",
+-",	c #CBCBCB",
+-"'	c #AFAFAF",
+-")	c #808080",
+-"!	c #717171",
+-"~	c #FFFFFF",
+-"{	c #FBFBFB",
+-"]	c #F1F1F1",
+-"^	c #E5E5E5",
+-"/	c #CCCCCC",
+-"(	c #838383",
+-"_	c #A0A0A0",
+-":	c #989898",
+-"<	c #8B8B8B",
+-"[	c #7F7F7F",
+-"}	c #E8E8E8",
+-"|	c #ADADAD",
+-"1	c #181818",
+-"2	c #171717",
+-"3	c #161616",
+-"4	c #141414",
+-"5	c #0A0A0A",
+-"6	c #000000",
+-"7	c #A2A2A2",
+-"8	c #747474",
+-"9	c #6C6C6C",
+-"0	c #F0F0F0",
+-"a	c #B9B9B9",
+-"b	c #B7B7B7",
+-"c	c #B1B1B1",
+-"d	c #868686",
+-"e	c #020202",
+-"f	c #EDEDED",
+-"g	c #939393",
+-"h	c #676767",
+-"i	c #696969",
+-"j	c #8E8E8E",
+-"k	c #787878",
+-"l	c #757575",
+-"m	c #777777",
+-"n	c #767676",
+-"o	c #EBEBEB",
+-"p	c #525252",
+-"q	c #626262",
+-"r	c #F3F3F3",
+-"s	c #E1E1E1",
+-"t	c #B5B5B5",
+-"u	c #5F5F5F",
+-"v	c #424242",
+-"w	c #5B5B5B",
+-"x	c #9D9D9D",
+-"y	c #969696",
+-"z	c #E4E4E4",
+-"A	c #444444",
+-"B	c #2E2E2E",
+-"C	c #A9A9A9",
+-"D	c #7C7C7C",
+-"E	c #797979",
+-"F	c #5D5D5D",
+-"G	c #646464",
+-"...+@#$%&*",
+-".=-;%>,')!",
+-"-~={]^/'(!",
+-"_'*:<[}|)!",
+-"123456%789",
+-"0abcdefghi",
+-"jklmneonpq",
+-"rs^>te}uvw",
+-"f_xy9ezABp",
+-"CDDEue7FpG"};
++    "10 10 2 1",
++    ". c #FFFFFF",
++    "# c None",
++    "##########",
++    "##########",
++    "##########",
++    "##########",
++    "##########",
++    "##########",
++    "#........#",
++    "#........#",
++    "##########",
++    "##########"
++};
+ 
+ #ifdef XKB_BUTTON_HINT
+ #include "extend_pixmaps.h"
+diff --git a/src/defaults.c b/src/defaults.c
+index 0b8bd749..0e31f316 100644
+--- a/src/defaults.c
++++ b/src/defaults.c
+@@ -635,7 +635,7 @@ WDefaultEntry optionList[] = {
+ 
+ 	/* keybindings */
+ 
+-	{"RootMenuKey", "F12", (void *)WKBD_ROOTMENU,
++	{"RootMenuKey", "Mod4+space", (void *)WKBD_ROOTMENU,
+ 	    NULL, getKeybind, setKeyGrab, NULL, NULL},
+ 	{"WindowListKey", "F11", (void *)WKBD_WINDOWLIST,
+ 	    NULL, getKeybind, setKeyGrab, NULL, NULL},
+diff --git a/src/framewin.c b/src/framewin.c
+index 3f03aa59..923e2d78 100644
+--- a/src/framewin.c
++++ b/src/framewin.c
+@@ -42,6 +42,7 @@
+ #include "stacking.h"
+ #include "misc.h"
+ #include "event.h"
++#include "actions.h"
+ 
+ 
+ static void handleExpose(WObjDescriptor * desc, XEvent * event);
+@@ -58,6 +59,15 @@ static void paintButton(WCoreWindow * button, WTexture * texture,
+ 
+ static void updateTitlebar(WFrameWindow * fwin);
+ 
++static void destroyMaximizeButton(WFrameWindow *fwin)
++{
++	if (fwin->maximize_button) {
++		wCoreDestroy(fwin->maximize_button);
++		fwin->maximize_button = NULL;
++		fwin->flags.maximize_visible = 0;
++	}
++}
++
+ static void allocFrameBorderPixel(Colormap colormap, const char *color_name, unsigned long **pixel);
+ 
+ static void allocFrameBorderPixel(Colormap colormap, const char *color_name, unsigned long **pixel) {
+@@ -192,7 +202,6 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
+ 					wCoreConfigure(fwin->right_button, width - bsize - 3,
+ 						       (theight - bsize) / 2, bsize, bsize);
+ 			}
+-			updateTitlebar(fwin);
+ 		} else {
+ 			/* we had a titlebar, but now we don't need it anymore */
+ 			for (i = 0; i < (fwin->flags.single_texture ? 1 : 3); i++) {
+@@ -219,6 +228,7 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
+ 				wCoreDestroy(fwin->right_button);
+ 			fwin->right_button = NULL;
+ 
++			destroyMaximizeButton(fwin);
+ 			wCoreDestroy(fwin->titlebar);
+ 			fwin->titlebar = NULL;
+ 
+@@ -321,14 +331,28 @@ void wFrameWindowUpdateBorders(WFrameWindow * fwin, int flags)
+ 					XMapRaised(dpy, fwin->right_button->window);
+ 			}
+ 
+-			if (wPreferences.new_style == TS_NEW)
+-				updateTitlebar(fwin);
+-
+ 			XMapRaised(dpy, fwin->titlebar->window);
+ 
+ 			fwin->flags.need_texture_remake = 1;
+ 		}
+ 	}
++	if (fwin->titlebar) {
++		if ((flags & WFF_MAXIMIZE_BUTTON) && !fwin->maximize_button) {
++			fwin->maximize_button = wCoreCreate(fwin->titlebar, 0, 0, bsize, bsize);
++			fwin->maximize_button->descriptor.parent = fwin;
++			fwin->maximize_button->descriptor.parent_type = WCLASS_FRAME;
++			fwin->maximize_button->descriptor.handle_expose = handleButtonExpose;
++			fwin->maximize_button->descriptor.handle_mousedown = buttonMouseDown;
++			if (wPreferences.new_style == TS_NEW)
++				XSetWindowBackgroundPixmap(dpy, fwin->maximize_button->window, ParentRelative);
++			else
++				XSetWindowBackground(dpy, fwin->maximize_button->window,
++				    scr->widget_texture->normal.pixel);
++		} else if (!(flags & WFF_MAXIMIZE_BUTTON)) {
++			destroyMaximizeButton(fwin);
++		}
++		updateTitlebar(fwin);
++	}
+ 	checkTitleSize(fwin);
+ 
+ 	if (flags & WFF_RESIZEBAR) {
+@@ -449,6 +473,7 @@ void wFrameWindowDestroy(WFrameWindow * fwin)
+ 	if (fwin->resizebar)
+ 		wCoreDestroy(fwin->resizebar);
+ 
++	destroyMaximizeButton(fwin);
+ 	if (fwin->titlebar)
+ 		wCoreDestroy(fwin->titlebar);
+ 
+@@ -558,6 +583,24 @@ static void updateTitlebar(WFrameWindow * fwin)
+ 		fwin->flags.need_texture_remake = 1;
+ 
+ 	wCoreConfigure(fwin->titlebar, x, 0, w, theight);
++	if (fwin->maximize_button) {
++		WCoreWindow *button = fwin->maximize_button;
++		int size = theight - 6;
++		int inset = 3;
++		int fits = size >= 8 && fwin->core->width >= theight * 4;
++
++		if (wPreferences.new_style != TS_NEW && fwin->right_button &&
++		    !fwin->flags.hide_right_button && !fwin->flags.rbutton_dont_fit)
++			inset += fwin->right_button->width + 3;
++		if (fits) {
++			wCoreConfigure(button, w - inset - size, 3, size, size);
++			if (!fwin->flags.maximize_visible)
++				XMapRaised(dpy, button->window);
++		} else if (fwin->flags.maximize_visible) {
++			XUnmapWindow(dpy, button->window);
++		}
++		fwin->flags.maximize_visible = fits;
++	}
+ }
+ 
+ void wFrameWindowHideButton(WFrameWindow * fwin, int flags)
+@@ -579,15 +622,10 @@ void wFrameWindowHideButton(WFrameWindow * fwin, int flags)
+ #endif
+ 
+ 	if (fwin->titlebar) {
+-		if (wPreferences.new_style == TS_NEW) {
+-			updateTitlebar(fwin);
+-		} else {
+-#ifdef XKB_BUTTON_HINT
+-			updateTitlebar(fwin);
+-#else
++		updateTitlebar(fwin);
++		if (wPreferences.new_style != TS_NEW) {
+ 			XClearWindow(dpy, fwin->titlebar->window);
+ 			wFrameWindowPaint(fwin);
+-#endif
+ 		}
+ 		checkTitleSize(fwin);
+ 	}
+@@ -621,9 +659,8 @@ void wFrameWindowShowButton(WFrameWindow * fwin, int flags)
+ 	}
+ 
+ 	if (fwin->titlebar) {
+-		if (wPreferences.new_style == TS_NEW) {
+-			updateTitlebar(fwin);
+-		} else {
++		updateTitlebar(fwin);
++		if (wPreferences.new_style != TS_NEW) {
+ 			XClearWindow(dpy, fwin->titlebar->window);
+ 			wFrameWindowPaint(fwin);
+ 		}
+@@ -1022,6 +1059,10 @@ void wFrameWindowPaint(WFrameWindow * fwin)
+ 			else
+ 				allButtons = 0;
+ 		}
++		if (fwin->flags.maximize_visible) {
++			rofs += fwin->maximize_button->width + 3;
++			allButtons = 0;
++		}
+ #ifdef XKB_BUTTON_HINT
+ 		fwin->languagebutton_image = scr->b_pixmaps[WBUT_XKBGROUP1 + fwin->languagemode];
+ #endif
+@@ -1094,6 +1135,8 @@ void wFrameWindowPaint(WFrameWindow * fwin)
+ 			handleButtonExpose(&fwin->left_button->descriptor, NULL);
+ 		if (fwin->right_button)
+ 			handleButtonExpose(&fwin->right_button->descriptor, NULL);
++		if (fwin->flags.maximize_visible)
++			handleButtonExpose(&fwin->maximize_button->descriptor, NULL);
+ #ifdef XKB_BUTTON_HINT
+ 		if (fwin->language_button)
+ 			handleButtonExpose(&fwin->language_button->descriptor, NULL);
+@@ -1280,6 +1323,9 @@ static void checkTitleSize(WFrameWindow * fwin)
+ 			width -= fwin->right_button->width + 3;
+ 	}
+ 
++	if (fwin->flags.maximize_visible)
++		width -= fwin->maximize_button->width + 3;
++
+ 	if (WMWidthOfString(*fwin->font, fwin->title, strlen(fwin->title)) > width)
+ 		fwin->flags.incomplete_title = 1;
+ 	else
+@@ -1384,28 +1430,59 @@ static void paintButton(WCoreWindow * button, WTexture * texture, unsigned long
+ 	}
+ }
+ 
+-static void handleButtonExpose(WObjDescriptor * desc, XEvent * event)
++static void paintFrameButton(WFrameWindow *fwin, WCoreWindow *button, Bool pushed)
+ {
+-	WFrameWindow *fwin = (WFrameWindow *) desc->parent;
+-	WCoreWindow *button = (WCoreWindow *) desc->self;
++	WScreen *scr = fwin->screen_ptr;
++	WTexture *texture = fwin->title_texture[fwin->flags.state];
++	unsigned long pixel = WMColorPixel(fwin->title_color[fwin->flags.state]);
++	WPixmap *image;
+ 
+-	/* Parameter not used, but tell the compiler that it is ok */
+-	(void) event;
++	if (button == fwin->maximize_button) {
++		WWindow *wwin = fwin->child;
++		const int full = MAX_HORIZONTAL | MAX_VERTICAL;
++		int size = button->width >= 16 ? 10 : 6;
++		int x = (button->width - size) / 2;
++		int y = (button->height - size) / 2;
++		GC gc = scr->copy_gc;
++
++		paintButton(button, texture, pixel, NULL, pushed);
++		XSetClipMask(dpy, gc, None);
++		if (wPreferences.new_style == TS_NEXT)
++			pixel = pushed ? scr->white_pixel : scr->black_pixel;
++		else if (pushed || wPreferences.new_style != TS_NEW)
++			pixel = scr->black_pixel;
++		XSetForeground(dpy, gc, pixel);
++
++		if (wwin && (wwin->flags.maximized & full) == full) {
++			/* Draw the back window's exposed edges, then the front window. */
++			XDrawLine(dpy, button->window, gc, x + 2, y, x + size, y);
++			XDrawLine(dpy, button->window, gc, x + size, y, x + size, y + size - 2);
++			XDrawRectangle(dpy, button->window, gc, x, y + 2, size - 2, size - 2);
++		} else {
++			XDrawRectangle(dpy, button->window, gc, x, y, size, size);
++			XDrawLine(dpy, button->window, gc, x, y + 2, x + size, y + 2);
++		}
++		return;
++	}
+ 
+ #ifdef XKB_BUTTON_HINT
+ 	if (button == fwin->language_button) {
+-		if (wPreferences.modelock)
+-			paintButton(button, fwin->title_texture[fwin->flags.state],
+-				    WMColorPixel(fwin->title_color[fwin->flags.state]),
+-				    fwin->languagebutton_image, False);
++		if (!wPreferences.modelock)
++			return;
++		image = fwin->languagebutton_image;
+ 	} else
+ #endif
+ 	if (button == fwin->left_button)
+-		paintButton(button, fwin->title_texture[fwin->flags.state],
+-			    WMColorPixel(fwin->title_color[fwin->flags.state]), fwin->lbutton_image, False);
++		image = fwin->lbutton_image;
+ 	else
+-		paintButton(button, fwin->title_texture[fwin->flags.state],
+-			    WMColorPixel(fwin->title_color[fwin->flags.state]), fwin->rbutton_image, False);
++		image = fwin->rbutton_image;
++	paintButton(button, texture, pixel, image, pushed);
++}
++
++static void handleButtonExpose(WObjDescriptor *desc, XEvent *event)
++{
++	(void) event;
++	paintFrameButton(desc->parent, desc->self, False);
+ }
+ 
+ static void titlebarMouseDown(WObjDescriptor * desc, XEvent * event)
+@@ -1435,36 +1512,25 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
+ {
+ 	WFrameWindow *fwin = desc->parent;
+ 	WCoreWindow *button = desc->self;
+-	WPixmap *image;
+ 	XEvent ev;
+ 	int done = 0, execute = 1;
+-	WTexture *texture;
+-	unsigned long pixel;
+ 	int clickButton = event->xbutton.button;
+ 
+-	if (IsDoubleClick(fwin->core->screen_ptr, event)) {
++	if (button == fwin->maximize_button && clickButton != Button1)
++		return;
++
++	if (button != fwin->maximize_button && IsDoubleClick(fwin->core->screen_ptr, event)) {
+ 		if (button == fwin->right_button && fwin->on_dblclick_right)
+ 			(*fwin->on_dblclick_right) (button, fwin->child, event);
+ 
+ 		return;
+ 	}
+ 
+-	if (button == fwin->left_button)
+-		image = fwin->lbutton_image;
+-	else
+-		image = fwin->rbutton_image;
+-
+ #ifdef XKB_BUTTON_HINT
+-	if (button == fwin->language_button) {
+-		if (!wPreferences.modelock)
+-			return;
+-		image = fwin->languagebutton_image;
+-	}
++	if (button == fwin->language_button && !wPreferences.modelock)
++		return;
+ #endif
+-
+-	pixel = WMColorPixel(fwin->title_color[fwin->flags.state]);
+-	texture = fwin->title_texture[fwin->flags.state];
+-	paintButton(button, texture, pixel, image, True);
++	paintFrameButton(fwin, button, True);
+ 
+ 	while (!done) {
+ 		WMMaskEvent(dpy, LeaveWindowMask | EnterWindowMask | ButtonReleaseMask
+@@ -1472,12 +1538,12 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
+ 		switch (ev.type) {
+ 		case LeaveNotify:
+ 			execute = 0;
+-			paintButton(button, texture, pixel, image, False);
++			paintFrameButton(fwin, button, False);
+ 			break;
+ 
+ 		case EnterNotify:
+ 			execute = 1;
+-			paintButton(button, texture, pixel, image, True);
++			paintFrameButton(fwin, button, True);
+ 			break;
+ 
+ 		case ButtonPress:
+@@ -1492,10 +1558,13 @@ static void buttonMouseDown(WObjDescriptor * desc, XEvent * event)
+ 			WMHandleEvent(&ev);
+ 		}
+ 	}
+-	paintButton(button, texture, pixel, image, False);
++	paintFrameButton(fwin, button, False);
+ 
+ 	if (execute) {
+-		if (button == fwin->left_button) {
++		if (button == fwin->maximize_button) {
++			if (fwin->on_click_maximize)
++				(*fwin->on_click_maximize) (button, fwin->child, &ev);
++		} else if (button == fwin->left_button) {
+ 			if (fwin->on_click_left)
+ 				(*fwin->on_click_left) (button, fwin->child, &ev);
+ 		} else if (button == fwin->right_button) {
+diff --git a/src/framewin.h b/src/framewin.h
+index 8b0a53ca..7085c318 100644
+--- a/src/framewin.h
++++ b/src/framewin.h
+@@ -41,6 +41,7 @@
+ #define WFF_LANGUAGE_BUTTON	(1<<6)
+ #endif
+ #define WFF_SELECTED	(1<<7)
++#define WFF_MAXIMIZE_BUTTON (1<<8)
+ 
+ 
+ #define WFF_IS_SHADED	(1<<16)
+@@ -56,6 +57,7 @@ typedef struct WFrameWindow {
+     WCoreWindow *language_button;
+ #endif
+     WCoreWindow *right_button;	       /* close button */
++    WCoreWindow *maximize_button;
+ 
+     short workspace;		       /* workspace that the window occupies */
+ 
+@@ -104,6 +106,7 @@ typedef struct WFrameWindow {
+     void (*on_click_language)(WCoreWindow *sender, void *data, XEvent *event);
+ #endif
+ 
++    void (*on_click_maximize)(WCoreWindow *sender, void *data, XEvent *event);
+     void (*on_click_right)(WCoreWindow *sender, void *data, XEvent *event);
+     void (*on_dblclick_right)(WCoreWindow *sender, void *data, XEvent *event);
+ 
+@@ -115,6 +118,7 @@ typedef struct WFrameWindow {
+     struct {
+         unsigned int state:2;	       /* 3 possible states */
+         unsigned int justification:2;
++        unsigned int maximize_visible:1;
+         unsigned int titlebar:1;
+         unsigned int resizebar:1;
+         unsigned int left_button:1;
+diff --git a/src/window.c b/src/window.c
+index 1fa369d5..29e4a519 100644
+--- a/src/window.c
++++ b/src/window.c
+@@ -92,6 +92,17 @@ static void windowCloseDblClick(WCoreWindow *sender, void *data, XEvent *event);
+ 
+ /* iconify button */
+ static void windowIconifyClick(WCoreWindow *sender, void *data, XEvent *event);
++static void windowMaximizeClick(WCoreWindow *sender, void *data, XEvent *event);
++
++static void toggleFullMaximize(WWindow *wwin)
++{
++	const int full = MAX_VERTICAL | MAX_HORIZONTAL;
++
++	if ((wwin->flags.maximized & full) == full)
++		wUnmaximizeWindow(wwin);
++	else
++		wMaximizeWindow(wwin, full | MAX_KEYBOARD, wGetHeadForWindow(wwin));
++}
+ 
+ #ifdef XKB_BUTTON_HINT
+ static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event);
+@@ -1143,6 +1154,8 @@ WWindow *wManageWindow(WScreen *scr, Window window)
+ 
+ 	/* Create frame, borders and do reparenting */
+ 	foo = WFF_LEFT_BUTTON | WFF_RIGHT_BUTTON;
++	if (IS_RESIZABLE(wwin) && !wwin->flags.fullscreen)
++		foo |= WFF_MAXIMIZE_BUTTON;
+ #ifdef XKB_BUTTON_HINT
+ 	if (wPreferences.modelock)
+ 		foo |= WFF_LANGUAGE_BUTTON;
+@@ -1179,7 +1192,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
+ 	if (WFLAGP(wwin, no_close_button))
+ 		foo |= WFF_RIGHT_BUTTON;
+ 
+-	if (WFLAGP(wwin, no_miniaturize_button))
++	if (WFLAGP(wwin, no_miniaturize_button) || WFLAGP(wwin, no_miniaturizable))
+ 		foo |= WFF_LEFT_BUTTON;
+ 
+ #ifdef XKB_BUTTON_HINT
+@@ -1192,6 +1205,7 @@ WWindow *wManageWindow(WScreen *scr, Window window)
+ 	wwin->frame->child = wwin;
+ 	wwin->frame->workspace = workspace;
+ 	wwin->frame->on_click_left = windowIconifyClick;
++	wwin->frame->on_click_maximize = windowMaximizeClick;
+ 
+ #ifdef XKB_BUTTON_HINT
+ 	if (wPreferences.modelock)
+@@ -2362,6 +2376,8 @@ void wWindowConfigureBorders(WWindow *wwin)
+ 		int newy, oldh;
+ 
+ 		flags = WFF_LEFT_BUTTON | WFF_RIGHT_BUTTON;
++		if (IS_RESIZABLE(wwin) && !wwin->flags.fullscreen)
++			flags |= WFF_MAXIMIZE_BUTTON;
+ 
+ #ifdef XKB_BUTTON_HINT
+ 	if (wPreferences.modelock)
+@@ -2389,7 +2405,7 @@ void wWindowConfigureBorders(WWindow *wwin)
+ 		}
+ 
+ 		flags = 0;
+-		if (!WFLAGP(wwin, no_miniaturize_button)
++		if (!WFLAGP(wwin, no_miniaturize_button) && !WFLAGP(wwin, no_miniaturizable)
+ 		    && wwin->frame->flags.hide_left_button)
+ 			flags |= WFF_LEFT_BUTTON;
+ 
+@@ -2409,7 +2425,7 @@ void wWindowConfigureBorders(WWindow *wwin)
+ 		}
+ 
+ 		flags = 0;
+-		if (WFLAGP(wwin, no_miniaturize_button)
++		if ((WFLAGP(wwin, no_miniaturize_button) || WFLAGP(wwin, no_miniaturizable))
+ 		    && !wwin->frame->flags.hide_left_button)
+ 			flags |= WFF_LEFT_BUTTON;
+ 
+@@ -2905,11 +2921,7 @@ static void titlebarDblClick(WCoreWindow *sender, void *data, XEvent *event)
+ 	/* Chalk: ordinary double-click maximizes or restores a resizable window. */
+ 	if (event->xbutton.button == Button1 && event->xbutton.state == 0 &&
+ 	    IS_RESIZABLE(wwin) && !wwin->flags.shaded) {
+-		if ((wwin->flags.maximized & (MAX_VERTICAL | MAX_HORIZONTAL)) ==
+-		    (MAX_VERTICAL | MAX_HORIZONTAL))
+-			wUnmaximizeWindow(wwin);
+-		else
+-			wMaximizeWindow(wwin, MAX_VERTICAL | MAX_HORIZONTAL, wGetHeadForWindow(wwin));
++		toggleFullMaximize(wwin);
+ 		return;
+ 	}
+ 	if (event->xbutton.button == Button1 ) {
+@@ -3173,6 +3185,17 @@ static void windowLanguageClick(WCoreWindow *sender, void *data, XEvent *event)
+ }
+ #endif
+ 
++static void windowMaximizeClick(WCoreWindow *sender, void *data, XEvent *event)
++{
++	WWindow *wwin = data;
++
++	(void) sender;
++	if (event->xbutton.button == Button1 && IS_RESIZABLE(wwin) && !wwin->flags.fullscreen) {
++		CloseWindowMenu(wwin->screen_ptr);
++		toggleFullMaximize(wwin);
++	}
++}
++
+ static void windowIconifyClick(WCoreWindow *sender, void *data, XEvent *event)
+ {
+ 	WWindow *wwin = data;

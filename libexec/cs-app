@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-root=$1; app=$2
+root=$1; app=$2; shift 2
 [ "$(id -u)" != 0 ] || { echo 'Launch as your normal user.' >&2; exit 1; }
 term() {
     exec sh "$root/libexec/cs-ledger" "$root" "$@"
@@ -12,6 +12,13 @@ web() {
 need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing command: $1; see csupdate help."; exit 1; }; }
 case "$app" in
 files) if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$HOME"; else term sh -c 'echo "Install as root: csupdate desktop install"'; fi;;
+images)
+    if command -v viewnior >/dev/null 2>&1; then
+        if [ "$#" -eq 0 ]; then exec viewnior; fi
+        exec viewnior -- "$1"
+    fi
+    term sh -c 'echo "Install Viewnior with pkgin or upgrade the NetBSD-CS package profile."'
+    ;;
 panel) exec /usr/local/bin/csupdate panel;;
 graphics) term /usr/local/bin/csupdate graphics;;
 controls) term more "$root/docs/desktop.md";;

@@ -181,9 +181,9 @@ csupdate desktop apply
 csupdate controls apply
 ```
 
-Restart Window Maker or log out and back in. Right-click the desktop to open
-the application menu. Use Alt+F4 to close, Alt+F10 to maximize, and Alt+F8 to
-enter keyboard move/resize (Ctrl+arrow to resize on stock Window Maker).
+Restart Window Maker or log out and back in. Use **Windows+Space** or
+right-click the desktop to open the application menu. Use Alt+F4 to close,
+Alt+F10 to maximize, and Alt+F8 to enter keyboard move/resize (Ctrl+arrow to resize on stock Window Maker).
 The R/M persistent resize/move mode belongs to the experimental Chalk source
 derivative, not the stock binary. See [desktop conventions](docs/desktop.md).
 
@@ -205,7 +205,10 @@ exit
 
 Choose only the applications you need. Approve each package transaction after
 review. Firefox, Dillo and Lynx are available as optional browsers.
-Ledger is our terminal front end using native XTerm and Bash.
+Ledger uses native XTerm and Bash. Press **Tab** to complete commands and
+paths. Try typing `csupdate chalk bu` or `csupdate lab ins` and pressing Tab.
+The workstation includes Bash completion scripts for tools such as Git.
+On an older installation, run `csupdate terminal` as root to add them.
 The optional tint2 panel and PCManFM file manager are transitional components,
 not the final Chalk desktop architecture.
 
@@ -295,6 +298,16 @@ clear a TPM, or flash firmware to work around a package or installer failure.
 
 ## Chalk: our native desktop
 
+Use **Windows+Space** for the application menu. In the Chalk build, the dash
+button minimizes a window and the square beside Close maximizes it or restores
+its previous size. Open **Image Viewer** from the menu or run
+`csupdate launch images "/path/to/image.png"` to open a local image in Viewnior.
+
+The workstation includes DejaVu and Noto fonts with wide script coverage,
+CJK glyphs, and color emoji. Chalk uses Pango for text layout and font fallback
+in title bars and the panel. Emoji appearance in other apps depends on their
+renderers.
+
 From a running Window Maker session, run `csupdate chalk ui` as your ordinary
 user to build the X11 components. Open the launcher with
 `csupdate launch launcher` or with **Ctrl+Alt+Space** after applying the Chalk
@@ -308,7 +321,11 @@ with `csupdate chalk source` by an ordinary user. The experimental
 `csupdate chalk build` command attempts a native build into a private directory
 without altering the running desktop. Use `csupdate chalk enable` to select a
 completed private build for the next login and `csupdate chalk disable` to
-return to stock. This is experimental; do not overwrite the system Window Maker.
+return to stock. Existing Chalk users should rebuild with `csupdate chalk build`,
+run `csupdate chalk ui`, then run `csupdate chalk enable` and log back in.
+Use `csupdate desktop menu` for the refreshed menu and `csupdate controls apply`
+to set Windows+Space in existing preferences. This is experimental; do not
+overwrite the system Window Maker.
 See the [Chalk architecture and validation plan](docs/chalk.md).
 
 We aim to own the desktop interaction model, task switcher, launcher, settings,

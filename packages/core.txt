@@ -1,6 +1,8 @@
 # Required candidate package stems. Build fails if any cannot be resolved.
 pkgin
 git
+bash
+bash-completion
 gmake
 cmake
 nasm
@@ -20,3 +22,12 @@ openmpi
 graphviz
 nmap
 sqlite3
+# Desktop fonts and Unicode layout
+dejavu-ttf
+noto-fonts
+noto-cjk-fonts
+noto-emoji-ttf
+pango
+pkgconf
+# Lightweight desktop image viewer
+viewnior

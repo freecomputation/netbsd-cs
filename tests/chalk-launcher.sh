@@ -22,8 +22,7 @@ STUB
 chmod +x "$tmp/csupdate"
 CHALK_TEST_LAUNCH="$tmp/launch"
 export CHALK_TEST_LAUNCH
-cc -std=c99 -Wall -Wextra -Werror "-DCSUPDATE_PATH=\"$tmp/csupdate\"" \
-    config/chalk/ui.c -lX11 -o "$tmp/ui"
+sh config/chalk/build-ui.sh "$tmp/ui" "-DCSUPDATE_PATH=\"$tmp/csupdate\""
 
 open_window() {
     rm -f "$CHALK_TEST_LAUNCH"

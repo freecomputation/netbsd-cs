@@ -9,8 +9,8 @@ The desktop should be usable by mouse or keyboard without compulsory gestures.
 As root: csupdate desktop install
 As user in Window Maker: csupdate desktop apply
 As user: csupdate controls apply
-Restart Window Maker using the menu, then choose Desktop > Start taskbar.
-The panel is opt-in and not automatically started at login in this revision.
+Restart Window Maker using the menu. Build the native panel with
+`csupdate chalk ui`, then start it with `csupdate panel`.
 Use Files to open the standalone PCManFM file manager. It does not manage the
 desktop background. The panel lists windows, a clock and tray; support for
 Window Maker's EWMH features must be verified on the target machine.
@@ -34,7 +34,9 @@ Log out and back in if the change does not appear immediately.
 - Alt+F10 maximizes/restores; Alt+F4 closes.
 - Ctrl+Alt+T opens terminal and Ctrl+Alt+E opens files through the CS menu.
 - Larger title bars and a longer double-click interval aid TrackPoint use.
-- Right-click desktop for applications and system menu.
+- Windows+Space or right-click the desktop opens the application menu.
+- In Chalk, the dash minimizes and the square next to Close maximizes or restores.
+- Image Viewer opens Viewnior. Use Ctrl+O to choose an image.
 - Use the taskbar to switch/minimize open windows when available.
 - Shortcut collisions and keyboard layout differences should be reported.
 
