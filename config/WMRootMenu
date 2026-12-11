@@ -13,6 +13,7 @@
     ("Octave", EXEC, "/usr/local/bin/csupdate launch octave"),
     ("PARI/GP", EXEC, "/usr/local/bin/csupdate launch pari")),
   ("Research",
+    ("Reading Room", EXEC, "/usr/local/bin/csupdate launch reading-room"),
     ("Local handbook", EXEC, "/usr/local/bin/csupdate launch handbook"),
     ("Laboratories", EXEC, "/usr/local/bin/csupdate launch labs"),
     ("Run smoke experiments", EXEC, "/usr/local/bin/csupdate launch experiment"),

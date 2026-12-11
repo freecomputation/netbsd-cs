@@ -101,9 +101,11 @@ The panel starts on the next Chalk login after re-running csupdate chalk enable
 for a live test. Remove ~/.netbsd-cs-chalk/ui-enabled to disable autostart.
 The panel uses EWMH client lists and activation messages, includes an interface-up indicator (not an internet connectivity test), clock and
 load average, and reserves screen space on compatible window managers.
-The launcher searches a fixed application catalog; settings open existing
-reviewed tools. Battery status, full configuration editing, multihead
-layout and replacing WPrefs remain future work.
+The launcher searches the local application catalog by name, command ID,
+category or description. Searches can combine words, such as `research offline`
+or `mathematics algebra`. Settings use the same interface and open the existing
+tools. Battery status, full configuration editing, multihead layout and
+replacing WPrefs remain future work.
 
 Ledger is the NetBSD-CS terminal front end, using the native XTerm engine and
 Bash for reliable terminal behavior, history and command completion. It is not
@@ -121,8 +123,9 @@ Use csupdate desktop menu for a menu-only refresh that leaves the wallpaper
 and decorations unchanged. It retains the previous menu in
 ~/GNUstep/Defaults/WMRootMenu.before-chalk if a menu already exists.
 
-The launcher supports mouse-wheel scrolling, arrow keys, Page Up/Down, Home/End,
-Enter and Escape. Its visible rows track the selected application even on
-smaller displays. The panel excludes desktop windows, docks and clients that
-request exclusion from taskbars. The Ledger test suite writes a sample command
-to an isolated history file and reloads it in a second Bash process.
+Use the mouse wheel, arrows, Page Up/Down or Home/End to move through results.
+Press Enter to open the selected result, Ctrl+U to clear the search, and Escape
+to close the launcher. The scrollbar and result range show where you are in
+long lists. The panel excludes desktop windows, docks and clients that request
+exclusion from taskbars. Existing users can run `csupdate chalk ui` again to
+rebuild the launcher after updating the project.

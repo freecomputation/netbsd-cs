@@ -1,15 +1,196 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>NetBSD-CS | Reading Room</title>
-<style>body{background:#f4f1e7;color:#20302c;font-family:serif;max-width:48em;margin:2em auto}a{color:#215c55}h1{border-bottom:1px solid #61756a}</style></head>
-<body><h1>The Reading Room</h1><p>NetBSD-CS — for the study of computation. Plain HTML, no scripts, no external assets.</p>
-<h2>Local shelf</h2><ul><li><a href="handbook.md">Notes on the Study of Computation</a></li><li><a href="README.md">Laboratory catalogue</a></li></ul>
-<h2>Primary and open reading</h2><ul>
-<li><a href="https://www.netbsd.org/docs/guide/en/">The NetBSD Guide</a></li>
-<li><a href="https://man.netbsd.org/">NetBSD manual pages</a></li>
-<li><a href="https://mitpress.mit.edu/sites/default/files/sicp/index.html">Structure and Interpretation of Computer Programs</a></li>
-<li><a href="https://pages.cs.wisc.edu/~remzi/OSTEP/">Operating Systems: Three Easy Pieces</a></li>
-<li><a href="https://jeffe.cs.illinois.edu/teaching/algorithms/">Jeff Erickson: Algorithms</a></li>
-<li><a href="https://www.gnu.org/software/emacs/manual/">GNU Emacs manuals</a></li>
-<li><a href="https://www.rfc-editor.org/">RFC Editor</a></li>
-<li><a href="https://arxiv.org/">arXiv</a></li>
-</ul><p>External pages require networking; some may not render fully in script-free browsers. External books are linked, not redistributed.</p></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Offline experiments, a computation handbook, and references for NetBSD-CS.">
+<title>Reading Room · NetBSD-CS</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html { background: #f6f3e9; }
+  body {
+    margin: 0;
+    color: #18312b;
+    font: 1.02rem/1.55 system-ui, sans-serif;
+  }
+  a { color: #255a47; text-decoration-thickness: .08em; text-underline-offset: .2em; }
+  a:hover { text-decoration-thickness: .15em; }
+  a:focus-visible { outline: 3px solid #98621c; outline-offset: 4px; }
+  .wrap { width: 90%; max-width: 70rem; margin: 0 auto; }
+  .skip {
+    position: absolute;
+    left: 1rem;
+    top: -5rem;
+    z-index: 1;
+    padding: .6rem 1rem;
+    background: #fffcf4;
+  }
+  .skip:focus { top: 1rem; }
+  header { border-top: .35rem solid #255a47; border-bottom: 1px solid #c9d2c3; }
+  .masthead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 2rem;
+    padding: .95rem 0;
+  }
+  .project { font: bold 1rem/1.4 monospace; letter-spacing: .06em; }
+  nav ul { display: flex; flex-wrap: wrap; gap: .65rem 1.4rem; margin: 0; padding: 0; list-style: none; }
+  .intro {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 2rem 3.5rem;
+    padding: 3rem 0;
+    border-bottom: 1px solid #c9d2c3;
+  }
+  h1, h2, h3 { margin: 0; font-family: Georgia, serif; line-height: 1.13; }
+  h1 { font-size: 4rem; font-size: clamp(2.6rem, 7vw, 5.3rem); font-weight: normal; letter-spacing: -.045em; }
+  h2 { font-size: 2.2rem; font-weight: normal; }
+  h3 { font-size: 1.35rem; }
+  p { margin: .65rem 0; }
+  .lede { max-width: 34rem; margin: .85rem 0 0; color: #4c6056; font-size: 1.18rem; }
+  .run { background: #18382e; color: #fffcf4; padding: 1.1rem 1.35rem; border-radius: .35rem; }
+  .run h2 { font: bold 1rem/1.4 system-ui, sans-serif; }
+  .run p { margin: .45rem 0 0; color: #e2ece0; }
+  pre, code { font: .94em/1.5 ui-monospace, monospace; }
+  pre { margin: .7rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  section { padding: 2.25rem 0; border-bottom: 1px solid #c9d2c3; }
+  .section-note { color: #4c6056; }
+  .labs, .shelves { display: grid; gap: 1rem; margin-top: 1.25rem; }
+  .labs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .shelves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  article, .reference-group {
+    background: #fffcf4;
+    border: 1px solid #c9d2c3;
+    border-radius: .35rem;
+    padding: 1.15rem 1.25rem;
+  }
+  article { display: flex; flex-direction: column; align-items: start; }
+  article p { color: #4c6056; margin: .6rem 0 1rem; }
+  article pre { margin: auto 0 .65rem; padding: .34rem .55rem; background: #e8ede1; border-radius: .2rem; }
+  .source { font-size: .91rem; }
+  .reading, .references { margin: 1rem 0 0; padding-left: 1.2rem; }
+  .reading li, .references li { margin: .5rem 0; }
+  footer { padding: 1.35rem 0 2rem; color: #4c6056; font-size: .92rem; }
+  @media (max-width: 56rem) {
+    .labs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .intro { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); }
+  }
+  @media (max-width: 38rem) {
+    .intro, .labs, .shelves { grid-template-columns: minmax(0, 1fr); }
+    .intro { gap: 1.25rem; padding: 2rem 0; }
+    section { padding: 1.75rem 0; }
+    nav ul { gap: .4rem 1rem; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="wrap masthead">
+    <span class="project">NetBSD-CS</span>
+    <nav aria-label="Reading Room">
+      <ul>
+        <li><a href="#experiments">Experiments</a></li>
+        <li><a href="#handbook">Handbook</a></li>
+        <li><a href="#references">References</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <div class="intro">
+    <div>
+      <h1>Reading Room</h1>
+      <p class="lede">An offline study space for algorithms, operating systems, mathematics, and the tools that bring them to life.</p>
+    </div>
+    <div class="run">
+      <h2>Run all six experiments</h2>
+      <pre><code>csupdate lab</code></pre>
+      <p>Run this in Ledger or any terminal on NetBSD-CS.</p>
+    </div>
+  </div>
+
+  <section id="experiments" aria-labelledby="experiments-title">
+    <h2 id="experiments-title">Experiments</h2>
+    <p class="section-note">Start with a working example. Copy its source into your workspace before changing it.</p>
+    <div class="labs">
+      <article>
+        <h3>Insertion sort</h3>
+        <p>Trace the sorted prefix, then count comparisons on sorted and reversed inputs.</p>
+        <pre><code>csupdate lab insertion</code></pre>
+        <a class="source" href="algorithms/insertion.c">Read the C source</a>
+      </article>
+      <article>
+        <h3>Threaded reduction</h3>
+        <p>Join two partial sums and compare the result with a sequential implementation.</p>
+        <pre><code>csupdate lab threads</code></pre>
+        <a class="source" href="parallel-computing/threads.c">Read the POSIX threads source</a>
+      </article>
+      <article>
+        <h3>Numerical bisection</h3>
+        <p>Approximate the square root of two. Change the iteration count and measure the residual.</p>
+        <pre><code>csupdate lab bisection</code></pre>
+        <a class="source" href="mathematics/numerics.py">Read the Python source</a>
+      </article>
+      <article>
+        <h3>Proof by invariant</h3>
+        <p>Ask Z3 for a counterexample after one transition, then change the transition and compare.</p>
+        <pre><code>csupdate lab invariant</code></pre>
+        <a class="source" href="formal-methods/invariant.smt2">Read the SMT model</a>
+      </article>
+      <article>
+        <h3>SQL aggregation</h3>
+        <p>Check an in-memory aggregate. Extend the dataset with groups and missing values.</p>
+        <pre><code>csupdate lab sql</code></pre>
+        <a class="source" href="languages/query.sql">Read the SQL query</a>
+      </article>
+      <article>
+        <h3>PARI/GP arithmetic</h3>
+        <p>Check the installed PARI/GP interpreter. In GP, try <code>factor(360)</code> and reconstruct the integer.</p>
+        <pre><code>csupdate lab pari</code></pre>
+        <a class="source" href="#mathematics-references">Find mathematics references</a>
+      </article>
+    </div>
+  </section>
+
+  <section id="handbook" aria-labelledby="handbook-title">
+    <h2 id="handbook-title">Handbook and catalogue</h2>
+    <ul class="reading">
+      <li><a href="handbook.md">Notes on the Study of Computation</a> covers eight topics from invariants to reproducible research.</li>
+      <li><a href="README.md">Laboratory catalogue</a> lists the expected results and more exercises in architecture, UNIX, and networking.</li>
+    </ul>
+  </section>
+
+  <section id="references" aria-labelledby="references-title">
+    <h2 id="references-title">Online references</h2>
+    <p class="section-note">These links require an internet connection. NetBSD manual pages are also available locally with <code>man</code>.</p>
+    <div class="shelves">
+      <div class="reference-group">
+        <h3>UNIX and systems</h3>
+        <ul class="references">
+          <li><a href="https://www.netbsd.org/docs/guide/en/">The NetBSD Guide</a></li>
+          <li><a href="https://man.netbsd.org/">NetBSD manual pages</a></li>
+          <li><a href="https://pages.cs.wisc.edu/~remzi/OSTEP/">Operating Systems: Three Easy Pieces</a></li>
+          <li><a href="https://www.rfc-editor.org/">RFC Editor</a></li>
+        </ul>
+      </div>
+      <div class="reference-group" id="mathematics-references">
+        <h3>Programming and mathematics</h3>
+        <ul class="references">
+          <li><a href="https://mitpress.mit.edu/sites/default/files/sicp/index.html">Structure and Interpretation of Computer Programs</a></li>
+          <li><a href="https://jeffe.cs.illinois.edu/teaching/algorithms/">Jeff Erickson: Algorithms</a></li>
+          <li><a href="https://pari.math.u-bordeaux.fr/doc.html">PARI/GP documentation</a></li>
+          <li><a href="https://www.gnu.org/software/emacs/manual/">GNU Emacs manuals</a></li>
+          <li><a href="https://arxiv.org/">arXiv</a></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="wrap">NetBSD-CS · Free Computation</footer>
+</body>
+</html>

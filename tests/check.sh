@@ -56,6 +56,27 @@ if grep -E 'render-wallpaper|wmsetbg|xsetroot' config/xinitrc libexec/cs-desktop
 sh -n config/xinitrc
 sh tests/chalk-session.sh
 sh tests/chalk-ui.sh
+if [ "$(id -u)" -ne 0 ]; then
+    sh libexec/csupdate lab --list | grep -q '^insertion '
+    sh libexec/csupdate lab insertion threads > "$tmp/labs-pass"
+    grep -Fxq '2 passed, 0 failed, 0 missing tools' "$tmp/labs-pass"
+    if sh libexec/csupdate lab insertion nonexistent > "$tmp/labs-invalid"; then exit 1; else [ "$?" -eq 2 ]; fi
+    [ ! -s "$tmp/labs-invalid" ]
+fi
+mkdir "$tmp/lab-tools"
+for tool in awk cat mktemp rm; do
+    ln -s "$(command -v "$tool")" "$tmp/lab-tools/$tool"
+done
+printf '#!/bin/sh\necho sat\n' > "$tmp/lab-tools/z3"
+chmod +x "$tmp/lab-tools/z3"
+printf '#!/bin/sh\necho 6\n' > "$tmp/lab-tools/sqlite3"
+chmod +x "$tmp/lab-tools/sqlite3"
+if PATH="$tmp/lab-tools" /bin/sh libexec/cs-labs "$PWD" invariant threads sql > "$tmp/labs-errors" 2>&1; then
+    exit 1
+fi
+grep -Fxq '  Observed: sat' "$tmp/labs-errors"
+grep -Fxq '  MISSING cc' "$tmp/labs-errors"
+grep -Fxq '1 passed, 1 failed, 1 missing tools' "$tmp/labs-errors"
 if [ "$(uname -s)" != NetBSD ] || [ "$(id -u)" = 0 ]; then
     if sh libexec/csupdate chalk build; then exit 1; fi
 fi

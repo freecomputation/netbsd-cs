@@ -5,6 +5,8 @@ on:
     paths:
       - 'install.sh'
       - 'libexec/**'
+      - 'research/**'
+      - 'packages/**'
       - '.github/workflows/workstation-smoke.yml'
   workflow_dispatch:
 permissions:
@@ -44,7 +46,7 @@ jobs:
             test "$(cat /var/db/netbsd-cs/current)" = "$GITHUB_SHA"
             test -d "$(csupdate resources)"
             useradd -m -s /bin/sh csstudent
-            su -l csstudent -c '/usr/local/bin/csupdate init'
+            su -l csstudent -c '/usr/local/bin/csupdate init && /usr/local/bin/csupdate lab'
             su -l csstudent -c 'printf "personal\n" > "$HOME/.emacs"'
             printf 'yes\n' | sh install.sh --apply
             su -l csstudent -c '/usr/local/bin/csupdate init && test "$(cat "$HOME/.emacs")" = personal && test -d "$HOME/computation/algorithms"'

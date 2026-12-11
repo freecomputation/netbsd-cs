@@ -42,7 +42,8 @@ csupdate chalk disable      Select stock Window Maker for next login (user)
 csupdate chalk status       Show selected session and build (user)
 csupdate chalk help         Derivative design and validation guide
 csupdate launch APP         Open an application or local resource (user)
-csupdate lab                Run local functional experiments
+csupdate lab [LAB ...]      Run all or selected local experiments
+csupdate lab --list         List experiment IDs
 csupdate browser dillo|lynx|firefox  Install selected browser (root)
 csupdate terminal           Launch Ledger (user); install Bash (root)
 csupdate network install    Install Wi-Fi manager (root)
@@ -150,7 +151,7 @@ graphics) exec sh "$root/libexec/cs-graphics";;
 panel) exec sh "$root/libexec/cs-panel" "$root" start;;
 chalk) [ "$#" -ge 2 ] && [ "$#" -le 3 ] || exit 2; [ "$#" -eq 2 ] || [ "$2" = enable ] || exit 2; exec sh "$root/libexec/cs-chalk" "$root" "$2" "${3:-}";;
 launch) [ "$#" -eq 2 ] || exit 2; exec sh "$root/libexec/cs-app" "$root" "$2";;
-lab) [ "$(id -u)" != 0 ] || { echo 'Run labs as your ordinary user.' >&2; exit 1; }; exec sh "$root/libexec/cs-labs" "$root";;
+lab) [ "$(id -u)" != 0 ] || { echo 'Run labs as your ordinary user.' >&2; exit 1; }; shift; exec sh "$root/libexec/cs-labs" "$root" "$@";;
 browser)
     require_root
     [ "$#" -eq 2 ] || exit 2

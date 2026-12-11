@@ -1,19 +1,35 @@
 # Computation laboratory
 
-Read handbook.md for a compact offline course and library.html for primary sources.
-Run csupdate lab to execute the bundled C, pthread, Python, SMT and SQL experiments.
-The suite uses temporary storage; it never changes the original examples.
+Open the [Reading Room](library.html) or read the [offline handbook](handbook.md).
 
-Use csupdate resources to locate this versioned directory. Copy examples into
-your personal ~/computation subject directory before editing.
+```sh
+csupdate lab --list
+csupdate lab threads bisection
+csupdate lab
+```
+
+Run the full suite or give one or more experiment IDs. Each experiment reports
+its result and the suite continues if an experiment fails or a tool is missing.
+The exit status is 0 if all selected experiments pass, 1 if any fail or are
+missing a tool, and 2 for an invalid selection. Build and run files live in a
+temporary directory for the duration of the check.
+
+Use `csupdate resources` to locate this versioned directory. Copy examples into
+your personal `~/computation` subject directory before editing.
+
+| Lab ID | Exercise | Expected |
+|---|---|---|
+| `insertion` | [Insertion sort](algorithms/insertion.c). Count comparisons or prove the prefix invariant. | `1 2 3 4 5` |
+| `threads` | [Threaded reduction](parallel-computing/threads.c). Vary the split and measure overhead. | `5050` |
+| `bisection` | [Numerical bisection](mathematics/numerics.py). Vary the iterations and initial bracket. | Square root of 2 |
+| `invariant` | [SMT invariant](formal-methods/invariant.smt2). Change the transition and check the solver's result. | `unsat` |
+| `sql` | [SQL aggregate](languages/query.sql). Add groups and try `NULL` values. | `6` |
+| `pari` | Evaluate `2+2` in PARI/GP. Try `factor(360)` in an interactive session. | `4` |
+
+## Further exercises
 
 | Subject | Exercise | Expected |
 |---|---|---|
-| Algorithms | algorithms/insertion.c; count comparisons, prove prefix invariant | 1 2 3 4 5 |
-| Parallel computing | parallel-computing/threads.c; vary split, measure overhead | 5050 |
-| Mathematics | mathematics/numerics.py; vary tolerance and bracket | sqrt(2) |
-| Formal methods | formal-methods/invariant.smt2; negate the postcondition | unsat |
-| Languages / data | languages/query.sql; add groups and NULL experiments | 6 |
 | Architecture | compare cc -O0 -S and cc -O2 -S on insertion.c | explain differences |
 | Operating systems | read man 2 fork, man 2 wait; write parent/child test | joined child |
 | Networking | inspect ifconfig, netstat -rn, local resolver; no external scans | explain routes |

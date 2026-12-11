@@ -36,6 +36,13 @@ ocaml) need ocaml; term ocaml;;
 maxima) need maxima; term maxima;;
 octave) need octave; term octave --no-gui;;
 pari) gp_cmd=$(sh "$root/libexec/cs-pari" resolve) || { echo 'PARI/GP executable not found.' >&2; exit 1; }; term "$gp_cmd";;
+reading-room)
+    page="$root/research/library.html"
+    if command -v dillo >/dev/null 2>&1; then exec dillo "$page"; fi
+    if command -v firefox >/dev/null 2>&1; then exec firefox "$page"; fi
+    if command -v lynx >/dev/null 2>&1; then term lynx "$page"; fi
+    term more "$root/research/README.md"
+    ;;
 handbook) term more "$root/research/handbook.md";;
 labs) term more "$root/research/README.md";;
 experiment) term /bin/sh "$root/libexec/cs-labs" "$root";;

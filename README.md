@@ -16,6 +16,12 @@ The Libreboot X200 and the integrated offline image are still validation targets
 Chalk, our source-level Window Maker derivative, has run on a development T420
 using a private build. There is no stable release yet.
 
+| Start here | Where to go |
+|---|---|
+| Install on a BIOS machine | [Download an installation image](#download-an-installation-image) |
+| Try the native desktop | [Chalk launcher and panel](#chalk-our-native-desktop) |
+| Explore the scientific tools | [Reading Room](research/library.html) and [laboratory catalogue](research/README.md) |
+
 ## Download an installation image
 
 | Image | Download | Status |
@@ -203,11 +209,11 @@ Ledger is our terminal front end using native XTerm and Bash.
 The optional tint2 panel and PCManFM file manager are transitional components,
 not the final Chalk desktop architecture.
 
-As your ordinary user, reapply the menu with `csupdate desktop apply`. The
-optional panel starts from **Desktop > Start taskbar**. The Wi-Fi manager
-uses existing NetBSD services; see [network setup](docs/network.md) for
-control-socket permissions and connection recovery. Installation does not
-change a working network configuration.
+As your ordinary user, use `csupdate desktop menu` to refresh the application
+menu. Open **Files** for PCManFM or run `tint2` from a terminal if you installed
+the optional desktop tools. The Wi-Fi manager uses existing NetBSD services.
+See [network setup](docs/network.md) for control-socket permissions and
+connection recovery.
 
 ## 6. Use your scientific workstation
 
@@ -223,9 +229,20 @@ papers/
 The installed scientific profile includes C/C++, Git, Emacs, Python, Rust,
 OCaml, Common Lisp, Scheme, Lua, Maxima, Octave, PARI/GP, Z3, Open MPI,
 Graphviz and SQLite. Package availability depends on the configured repository.
-Run `csupdate resources` for the versioned local handbook, examples and
-script-free reading room. Copy exercises into your personal workspace before
-editing. External textbooks are links, not bundled offline copies.
+Open **Research → Reading Room** from the desktop menu, or run
+`csupdate launch reading-room`. With Dillo, Firefox or Lynx installed, the
+Reading Room opens locally and links to the handbook, source examples and
+online references. Without a browser, Ledger opens the text catalogue.
+
+```sh
+csupdate lab --list
+csupdate lab insertion invariant
+csupdate lab
+```
+
+The runner reports passed and failed experiments and missing tools. Run
+`csupdate resources` to locate the bundled sources, then copy exercises into
+your personal workspace before editing.
 
 ## 7. Update and maintain NetBSD-CS
 
@@ -260,7 +277,7 @@ Useful commands:
 |---|---|---|
 | csupdate status | User | Active revision and base OS |
 | csupdate doctor | User | Installed tools and hardware |
-| csupdate lab | User | Functional scientific experiments |
+| csupdate lab [LAB ...] | User | Run all or selected scientific experiments |
 | csupdate graphics | User | Read-only X11 graphics diagnostics |
 | csupdate network status | User | Interfaces, routes and Wi-Fi status |
 | csupdate controls safe | User | Conservative outline move/resize |
@@ -277,6 +294,12 @@ settings. Back up before major changes. Never disable TLS verification,
 clear a TPM, or flash firmware to work around a package or installer failure.
 
 ## Chalk: our native desktop
+
+From a running Window Maker session, run `csupdate chalk ui` as your ordinary
+user to build the X11 components. Open the launcher with
+`csupdate launch launcher` or with **Ctrl+Alt+Space** after applying the Chalk
+menu. Try searching for `research`, `number theory`, or `wifi`. Run
+`csupdate panel` to open the task and status panel.
 
 Chalk is a maintained source-level derivative of Window Maker 0.96.0.
 Its first C changes add larger resize targets, predictable double-click
@@ -304,7 +327,9 @@ the core desktop. Modern browsers are available by choice.
 
 Release gates include offline VM installation, boot from the installed disk,
 scientific toolchain tests, real hardware networking/graphics, and suspend/resume.
-The X200 Libreboot path and new Chalk desktop components remain unverified.
+The X200 Libreboot path and Chalk desktop integration on NetBSD hardware remain
+validation targets. Host CI also exercises launcher interaction in a virtual
+X11 display.
 
 ## License
 

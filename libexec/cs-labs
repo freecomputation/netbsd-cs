@@ -1,21 +1,106 @@
 #!/bin/sh
 set -eu
 root=$1
+shift
+
+catalog() {
+    cat <<'LABS'
+insertion     C insertion sort
+threads       POSIX thread reduction
+bisection     Numerical bisection in Python
+invariant     SMT invariant with Z3
+sql           SQL aggregation with SQLite
+pari          PARI/GP arithmetic
+LABS
+}
+
+case "${1:-}" in
+    -h|--help)
+        printf '%s\n' 'Usage: csupdate lab [LAB ... | --list]' \
+            'Run the full suite or select experiments by ID. Use --list to find IDs.'
+        exit 0
+        ;;
+    --list) [ "$#" -eq 1 ] || exit 2; catalog; exit 0;;
+esac
+
+lab_ids=" $(catalog | awk '{printf "%s ", $1}')"
+if [ "$#" -eq 0 ]; then
+    # The catalog contains fixed, whitespace-separated IDs.
+    set -- $lab_ids
+fi
+for lab do
+    case "$lab" in
+        ''|*[!a-z]*) ;;
+        *)
+            case "$lab_ids" in
+                *" $lab "*) continue;;
+            esac
+            ;;
+    esac
+    printf 'Unknown lab: %s. Run csupdate lab --list.\n' "$lab" >&2
+    exit 2
+done
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
-cc -std=c99 -Wall -Wextra -Werror "$root/research/algorithms/insertion.c" -o "$tmp/sort"
-[ "$("$tmp/sort")" = '1 2 3 4 5' ]
-echo 'PASS C insertion sort'
-cc -std=c99 -Wall -Wextra -Werror -pthread "$root/research/parallel-computing/threads.c" -o "$tmp/threads"
-[ "$("$tmp/threads")" = '5050' ]
-echo 'PASS POSIX threads'
-python3.13 "$root/research/mathematics/numerics.py"
-[ "$(z3 "$root/research/formal-methods/invariant.smt2")" = unsat ]
-echo 'PASS SMT invariant'
-[ "$(sqlite3 :memory: < "$root/research/languages/query.sql")" = 6 ]
-echo 'PASS SQL aggregation'
-gp_cmd=$(sh "$root/libexec/cs-pari" resolve)
-[ "$(printf '2+2\n' | "$gp_cmd" -fq)" = 4 ]
-echo 'PASS PARI/GP arithmetic'
-echo 'Core experiments passed. MPI multi-process and interactive GUI tools require separate testing.'
+
+expect() {
+    if [ "$1" != "$2" ]; then
+        printf '  Expected: %s\n  Observed: %s\n' "$1" "$2" >&2
+        return 1
+    fi
+    printf '  %s\n' "$2"
+}
+
+check_output() {
+    expected=$1
+    shift
+    observed=$("$@") && expect "$expected" "$observed"
+}
+
+run_lab() {
+    case "$1" in
+        insertion)
+            cc -std=c99 -Wall -Wextra -Werror "$root/research/algorithms/insertion.c" -o "$tmp/insertion" &&
+                check_output '1 2 3 4 5' "$tmp/insertion"
+            ;;
+        threads)
+            cc -std=c99 -Wall -Wextra -Werror -pthread "$root/research/parallel-computing/threads.c" -o "$tmp/threads" &&
+                check_output 5050 "$tmp/threads"
+            ;;
+        bisection) python3.13 "$root/research/mathematics/numerics.py";;
+        invariant) check_output unsat z3 "$root/research/formal-methods/invariant.smt2";;
+        sql) check_output 6 sqlite3 :memory: < "$root/research/languages/query.sql";;
+        pari) printf '2+2\n' | check_output 4 "$tool" -fq;;
+    esac
+}
+
+passed=0
+failed=0
+missing=0
+for lab do
+    case "$lab" in
+        insertion|threads) tool=cc;;
+        bisection) tool=python3.13;;
+        invariant) tool=z3;;
+        sql) tool=sqlite3;;
+        pari) tool=$(sh "$root/libexec/cs-pari" resolve) || tool=gp;;
+    esac
+    printf '\n%s\n' "$lab"
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        printf '  MISSING %s\n' "$tool"
+        missing=$((missing + 1))
+    elif run_lab "$lab"; then
+        printf '  PASS\n'
+        passed=$((passed + 1))
+    else
+        printf '  FAIL\n'
+        failed=$((failed + 1))
+    fi
+done
+printf '\n%d passed, %d failed, %d missing tools\n' "$passed" "$failed" "$missing"
+if [ "$missing" -ne 0 ]; then
+    printf '%s\n' 'Run csupdate doctor to check the workstation package profile.'
+fi
+[ "$failed" -eq 0 ] && [ "$missing" -eq 0 ]

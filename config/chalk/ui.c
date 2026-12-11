@@ -9,7 +9,6 @@
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <sys/types.h>
-#include <sys/wait.h>
 #include <unistd.h>
 #include <signal.h>
 #include <time.h>
@@ -19,30 +18,63 @@
 #include <strings.h>
 #include <ctype.h>
 
-typedef struct { const char *label, *id; } App;
+#ifndef CSUPDATE_PATH
+#define CSUPDATE_PATH "/usr/local/bin/csupdate"
+#endif
+
+typedef struct {
+    const char *label, *id, *category, *detail;
+} App;
+
 static const App apps[] = {
-    {"Ledger", "terminal"}, {"Files", "files"}, {"Firefox", "firefox"},
-    {"Emacs", "emacs"}, {"Python", "python"}, {"Common Lisp", "lisp"},
-    {"Scheme", "scheme"}, {"OCaml", "ocaml"}, {"Maxima", "maxima"},
-    {"Octave", "octave"}, {"PARI/GP", "pari"}, {"Handbook", "handbook"},
-    {"Laboratories", "labs"}, {"Workspace", "workspace"},
-    {"Wi-Fi manager", "network"}, {"System diagnostics", "doctor"},
-    {"Settings", "settings"}, {"Dillo", "dillo"}, {"Lynx", "lynx"}
+    {"Ledger", "terminal", "SYSTEM", "Open the terminal and shell"},
+    {"Files", "files", "SYSTEM", "Browse your home directory"},
+    {"Emacs", "emacs", "PROGRAMMING", "Edit source code and notes"},
+    {"Python", "python", "PROGRAMMING", "Open the Python 3.13 interpreter"},
+    {"Common Lisp", "lisp", "PROGRAMMING", "Open the SBCL interpreter"},
+    {"Scheme", "scheme", "PROGRAMMING", "Open the GNU Guile interpreter"},
+    {"OCaml", "ocaml", "PROGRAMMING", "Open the OCaml interactive session"},
+    {"Maxima", "maxima", "MATHEMATICS", "Explore symbolic algebra"},
+    {"Octave", "octave", "MATHEMATICS", "Open the numerical computing console"},
+    {"PARI/GP", "pari", "MATHEMATICS", "Explore computational number theory"},
+    {"Reading Room", "reading-room", "RESEARCH", "Browse offline experiments and references"},
+    {"Handbook", "handbook", "RESEARCH", "Read the notes on computation"},
+    {"Laboratories", "labs", "RESEARCH", "Read the laboratory catalogue"},
+    {"Run experiments", "experiment", "RESEARCH", "Check the scientific tools in Ledger"},
+    {"Workspace", "workspace", "RESEARCH", "Open a shell in your computation directory"},
+    {"Manual pages", "manual", "RESEARCH", "Read the UNIX manual"},
+    {"Firefox", "firefox", "WEB", "Open the graphical web browser"},
+    {"Dillo", "dillo", "WEB", "Open the Reading Room in Dillo"},
+    {"Lynx", "lynx", "WEB", "Open the Reading Room in a text browser"},
+    {"Wi-Fi manager", "network", "SYSTEM", "Manage wireless and WiFi connections"},
+    {"System diagnostics", "doctor", "SYSTEM", "Check hardware, packages and installed tools"},
+    {"Settings", "settings", "SYSTEM", "Open Chalk settings and recovery tools"},
+    {NULL, NULL, NULL, NULL}
 };
 static const App settings[] = {
-    {"Apply Chalk decorations", "appearance"}, {"Apply window controls", "controls-apply"},
-    {"Safe outline controls", "controls-safe"}, {"Network status", "network-status"},
-    {"Graphics diagnostics", "graphics"}, {"System diagnostics", "doctor"},
-    {"Advanced window preferences", "stock-settings"}, {"Rescue terminal", "stock-terminal"}
+    {"Window style", "appearance", "DESKTOP", "Apply Chalk decorations"},
+    {"Window controls", "controls-apply", "DESKTOP", "Apply Chalk move, resize and focus controls"},
+    {"Outline controls", "controls-safe", "DESKTOP", "Use outline move and resize"},
+    {"Network status", "network-status", "DIAGNOSTICS", "Inspect interfaces, routes and Wi-Fi"},
+    {"Graphics diagnostics", "graphics", "DIAGNOSTICS", "Inspect X11 and display drivers"},
+    {"System diagnostics", "doctor", "DIAGNOSTICS", "Check hardware, packages and installed tools"},
+    {"Window preferences", "stock-settings", "ADVANCED", "Open Window Maker preferences"},
+    {"Rescue terminal", "stock-terminal", "RECOVERY", "Open a stock XTerm session"},
+    {NULL, NULL, NULL, NULL}
 };
 static Display *d;
 static Window root, win;
 static GC gc;
+static Drawable canvas;
+static Pixmap menu_buffer;
+static int buffer_width, buffer_height;
+static XFontStruct *heading_font, *normal_font, *small_font;
 static int screen, width, height, panel, settings_mode;
-static unsigned long bg, fg, accent, muted;
-static Atom wmdelete, active_atom;
+static unsigned long bg, fg, accent, muted, highlight, field, outline, secondary;
+static Atom wmdelete, wmprotocols, active_atom;
 static char query[80];
-static int rows[64], nrows, selected, first_row, visible_rows;
+static const App *rows[sizeof apps / sizeof apps[0] + sizeof settings / sizeof settings[0]];
+static int nrows, selected, first_row, visible_rows;
 static Window tasks[32];
 static int ntasks, task_start[32], task_end[32];
 static int ignore_x(Display *display, XErrorEvent *err) { (void)display; (void)err; return 0; }
@@ -53,14 +85,14 @@ static unsigned long color(const char *name, unsigned long fallback) {
 }
 static void rect(int x,int y,int w,int h,unsigned long p) {
     if(w<=0||h<=0)return;
-    XSetForeground(d,gc,p); XFillRectangle(d,win,gc,x,y,(unsigned)w,(unsigned)h);
+    XSetForeground(d,gc,p); XFillRectangle(d,canvas,gc,x,y,(unsigned)w,(unsigned)h);
 }
 static void label(int x,int y,const char *s,unsigned long p) {
-    XSetForeground(d,gc,p); XDrawString(d,win,gc,x,y,s,(int)strlen(s));
+    XSetForeground(d,gc,p); XDrawString(d,canvas,gc,x,y,s,(int)strlen(s));
 }
 static void run(const char *id) {
     pid_t p=fork();
-    if(p==0) { close(ConnectionNumber(d)); execl("/usr/local/bin/csupdate","csupdate","launch",id,(char *)0); _exit(127); }
+    if(p==0) { close(ConnectionNumber(d)); execl(CSUPDATE_PATH,"csupdate","launch",id,(char *)0); _exit(127); }
 }
 static unsigned char *property(Window w,Atom a,Atom type,unsigned long *n,int *fmt) {
     Atom actual; unsigned long rest; unsigned char *data=NULL;
@@ -79,10 +111,10 @@ static void title(Window w,char *out,size_t cap) {
     if(XFetchName(d,w,&name)&&name) { snprintf(out,cap,"%s",name); XFree(name); }
     else snprintf(out,cap,"Window");
 }
-static void activate(Window w) {
+static void activate(Window w, Time time) {
     XEvent e; memset(&e,0,sizeof e);
     e.xclient.type=ClientMessage;e.xclient.window=w;e.xclient.message_type=active_atom;e.xclient.format=32;
-    e.xclient.data.l[0]=2;e.xclient.data.l[1]=CurrentTime;
+    e.xclient.data.l[0]=2;e.xclient.data.l[1]=(long)time;
     XSendEvent(d,root,False,SubstructureRedirectMask|SubstructureNotifyMask,&e);
 }
 static int link_up(void) {
@@ -142,35 +174,241 @@ static void draw_panel(void) {
     char status[64];snprintf(status,sizeof status,"%s  load %.2f  %s",link_up()?"LINK":"OFF",load,clock);
     label(width-215,22,status,fg);XFlush(d);
 }
-static int match(const char *s,const char *q) {
-    size_t n=strlen(q);if(!n)return 1;
-    for(;*s;s++)if(!strncasecmp(s,q,n))return 1;
+enum {
+    MENU_WIDTH = 620,
+    MENU_HEIGHT = 560,
+    MENU_MARGIN = 20,
+    RESULTS_TOP = 130,
+    RESULT_HEIGHT = 46,
+    FOOTER_HEIGHT = 42
+};
+
+static const App *catalog(void) { return settings_mode ? settings : apps; }
+
+static int contains_word(const char *text, const char *word, size_t len) {
+    for (; *text; text++)
+        if (strncasecmp(text, word, len) == 0)
+            return 1;
     return 0;
 }
-static const App *catalog(void) {return settings_mode?settings:apps;}
-static void draw_menu(void) {
-    const App *list=catalog();
-    size_t count=settings_mode?sizeof settings/sizeof settings[0]:sizeof apps/sizeof apps[0];
-    rect(0,0,width,height,bg);rect(0,0,width,46,accent);
-    label(16,28,settings_mode?"CHALK / SETTINGS":"CHALK / APPLICATIONS",fg);
-    char buf[128];snprintf(buf,sizeof buf,"Search: %s_",query);label(16,67,buf,fg);
-    nrows=0;for(size_t i=0;i<count;i++)if(match(list[i].label,query))rows[nrows++]=(int)i;
-    if(selected>=nrows)selected=nrows? nrows-1:0;
-    visible_rows=(height-108)/24;
-    if(visible_rows<1)visible_rows=1;
-    if(selected<first_row)first_row=selected;
-    if(selected>=first_row+visible_rows)first_row=selected-visible_rows+1;
-    if(first_row<0)first_row=0;
-    for(int i=first_row;i<nrows&&i<first_row+visible_rows;i++){
-        int y=80+(i-first_row)*24;
-        if(i==selected)rect(7,y,width-14,23,muted);
-        label(16,y+16,list[rows[i]].label,fg);
+
+static int matches(const App *app) {
+    const char *word = query;
+    while (*word) {
+        word += strspn(word, " ");
+        size_t len = strcspn(word, " ");
+        if (!len)
+            break;
+        if (!contains_word(app->label, word, len) &&
+            !contains_word(app->id, word, len) &&
+            !contains_word(app->category, word, len) &&
+            !contains_word(app->detail, word, len))
+            return 0;
+        word += len;
     }
-    if(nrows)snprintf(buf,sizeof buf,"%d-%d / %d   Enter: open   Esc: close",first_row+1,
-        first_row+visible_rows<nrows?first_row+visible_rows:nrows,nrows);
-    else snprintf(buf,sizeof buf,"No matching applications");
-    label(16,height-10,buf,fg);
+    return 1;
+}
+
+/* Key presses can arrive together, so update the results before handling the next event. */
+static void filter_menu(void) {
+    const App *list = catalog();
+
+    nrows = 0;
+    for (const App *app = list; app->id; app++)
+        if (matches(app))
+            rows[nrows++] = app;
+    selected = first_row = 0;
+}
+
+static void reveal_selection(int index) {
+    visible_rows = (height - RESULTS_TOP - FOOTER_HEIGHT) / RESULT_HEIGHT;
+    if (visible_rows < 1)
+        visible_rows = 1;
+    selected = index;
+    if (selected >= nrows)
+        selected = nrows - 1;
+    if (selected < 0)
+        selected = 0;
+
+    int last_page = nrows > visible_rows ? nrows - visible_rows : 0;
+    if (first_row > last_page)
+        first_row = last_page;
+    if (selected < first_row)
+        first_row = selected;
+    if (selected >= first_row + visible_rows)
+        first_row = selected - visible_rows + 1;
+}
+
+static XFontStruct *load_font(const char *name) {
+    XFontStruct *font = XLoadQueryFont(d, name);
+    return font ? font : XLoadQueryFont(d, "fixed");
+}
+
+static void menu_text(XFontStruct *font, int x, int y, const char *value,
+    int available, unsigned long pixel) {
+    if (available <= 0)
+        return;
+    if (!font) {
+        label(x, y, value, pixel);
+        return;
+    }
+    XSetFont(d, gc, font->fid);
+    int len = (int)strlen(value);
+    int dots = XTextWidth(font, "...", 3);
+    int clipped = XTextWidth(font, value, len) > available;
+    if (clipped) {
+        if (dots > available)
+            return;
+        while (len > 0 && XTextWidth(font, value, len) + dots > available)
+            len--;
+    }
+    XSetForeground(d, gc, pixel);
+    XDrawString(d, canvas, gc, x, y, value, len);
+    if (clipped)
+        XDrawString(d, canvas, gc, x + XTextWidth(font, value, len), y, "...", 3);
+}
+
+static void draw_menu(void) {
+    if (!menu_buffer || buffer_width != width || buffer_height != height) {
+        if (menu_buffer)
+            XFreePixmap(d, menu_buffer);
+        menu_buffer = XCreatePixmap(d, win, (unsigned)width, (unsigned)height,
+            (unsigned)DefaultDepth(d, screen));
+        buffer_width = width;
+        buffer_height = height;
+    }
+    canvas = menu_buffer;
+    rect(0, 0, width, height, bg);
+    rect(0, 0, width, 4, highlight);
+    int content_width = width - MENU_MARGIN * 2;
+
+    menu_text(small_font, MENU_MARGIN, 27, "CHALK", content_width, highlight);
+    menu_text(heading_font, MENU_MARGIN, 54,
+        settings_mode ? "Settings" : "Application Launcher", content_width, fg);
+
+    rect(MENU_MARGIN, 69, content_width, 35, outline);
+    rect(MENU_MARGIN + 1, 70, content_width - 2, 33, field);
+    char buf[128];
+    if (*query)
+        snprintf(buf, sizeof buf, "> %s_", query);
+    else
+        snprintf(buf, sizeof buf, "> Search %s", settings_mode ? "settings" : "apps and tools");
+    XFontStruct *input_font = normal_font;
+    const char *input = buf;
+    if (*query && input_font) {
+        int available = content_width - 24;
+        while (*input && XTextWidth(input_font, input, (int)strlen(input)) > available)
+            input++;
+    }
+    menu_text(input_font, MENU_MARGIN + 12, 92, input,
+        content_width - 24, *query ? fg : secondary);
+
+    if (nrows) {
+        int last_row = first_row + visible_rows < nrows ? first_row + visible_rows : nrows;
+        snprintf(buf, sizeof buf, "RESULTS  %d-%d of %d", first_row + 1, last_row, nrows);
+        menu_text(small_font, MENU_MARGIN, 122, buf, content_width, secondary);
+        int row_width = content_width - (nrows > visible_rows ? 10 : 0);
+        for (int index = first_row; index < last_row; index++) {
+            const App *app = rows[index];
+            int y = RESULTS_TOP + (index - first_row) * RESULT_HEIGHT;
+            if (index == selected) {
+                rect(MENU_MARGIN, y, row_width, RESULT_HEIGHT - 2, muted);
+                rect(MENU_MARGIN, y, 3, RESULT_HEIGHT - 2, highlight);
+            }
+            int category_width = small_font ?
+                XTextWidth(small_font, app->category, (int)strlen(app->category)) :
+                (int)strlen(app->category) * 7;
+            int label_width = row_width - 24;
+            if (width >= 460) {
+                menu_text(small_font, MENU_MARGIN + row_width - category_width - 12, y + 18,
+                    app->category, category_width, highlight);
+                label_width -= category_width + 14;
+            }
+            menu_text(normal_font, MENU_MARGIN + 12, y + 18, app->label, label_width, fg);
+            menu_text(small_font, MENU_MARGIN + 12, y + 35, app->detail,
+                row_width - 24, secondary);
+        }
+        if (nrows > visible_rows) {
+            int track = visible_rows * RESULT_HEIGHT - 2;
+            int x = width - MENU_MARGIN - 3;
+            rect(x, RESULTS_TOP, 3, track, muted);
+            rect(x, RESULTS_TOP + track * first_row / nrows, 3,
+                track * visible_rows / nrows, outline);
+        }
+    } else {
+        menu_text(normal_font, MENU_MARGIN, 155, "No matches", content_width, fg);
+        menu_text(small_font, MENU_MARGIN, 179, "Try a shorter search or clear it with Ctrl+U.",
+            content_width, secondary);
+    }
+
+    rect(MENU_MARGIN, height - FOOTER_HEIGHT + 4, content_width, 1, muted);
+    menu_text(small_font, MENU_MARGIN, height - 15,
+        width >= 460 ? "Up/Down  Move     Enter  Open     Ctrl+U  Clear     Esc  Close" :
+        "Enter  Open     Esc  Close", content_width, secondary);
+    canvas = win;
+    XCopyArea(d, menu_buffer, win, gc, 0, 0, (unsigned)width, (unsigned)height, 0, 0);
     XFlush(d);
+}
+
+static int menu_key(XKeyEvent *event) {
+    KeySym key;
+    char buffer[16];
+    int len = XLookupString(event, buffer, sizeof buffer, &key, NULL);
+    size_t used = strlen(query);
+
+    switch (key) {
+    case XK_Escape:
+        return 0;
+    case XK_Return:
+    case XK_KP_Enter:
+        if (nrows) {
+            run(rows[selected]->id);
+            return 0;
+        }
+        break;
+    case XK_Home: reveal_selection(0); break;
+    case XK_End: reveal_selection(nrows - 1); break;
+    case XK_Prior: reveal_selection(selected - visible_rows); break;
+    case XK_Next: reveal_selection(selected + visible_rows); break;
+    case XK_Up: reveal_selection(selected - 1); break;
+    case XK_Down: reveal_selection(selected + 1); break;
+    case XK_BackSpace:
+        if (used) {
+            query[used - 1] = '\0';
+            filter_menu();
+        }
+        break;
+    default:
+        if ((event->state & ControlMask) && (key == XK_u || key == XK_U)) {
+            query[0] = '\0';
+            filter_menu();
+        } else if (len == 1 && isprint((unsigned char)buffer[0]) && used + 1 < sizeof query) {
+            query[used] = buffer[0];
+            query[used + 1] = '\0';
+            filter_menu();
+        }
+        break;
+    }
+    return 1;
+}
+
+static int menu_button(XButtonEvent *event) {
+    if (event->button == Button4)
+        reveal_selection(selected - 1);
+    else if (event->button == Button5)
+        reveal_selection(selected + 1);
+    else if (event->button == Button1 && event->x >= MENU_MARGIN &&
+        event->x < width - MENU_MARGIN - (nrows > visible_rows ? 10 : 0) &&
+        event->y >= RESULTS_TOP) {
+        int offset = event->y - RESULTS_TOP;
+        int row = offset / RESULT_HEIGHT;
+        if (offset % RESULT_HEIGHT < RESULT_HEIGHT - 2 &&
+            row < visible_rows && first_row + row < nrows) {
+            run(rows[first_row + row]->id);
+            return 0;
+        }
+    }
+    return 1;
 }
 int main(int argc,char **argv) {
     if(argc==2&&!strcmp(argv[1],"--version")){puts("Chalk desktop components 0.1");return 0;}
@@ -181,17 +419,21 @@ int main(int argc,char **argv) {
     XSetErrorHandler(ignore_x);
     screen=DefaultScreen(d);root=RootWindow(d,screen);
     int sw=DisplayWidth(d,screen),sh=DisplayHeight(d,screen);
-    width=panel?sw:420;height=panel?34:550;
+    width=panel?sw:MENU_WIDTH;height=panel?34:MENU_HEIGHT;
     if(!panel){if(width>sw)width=sw;if(height>sh)height=sh;}
     bg=color("#202936",BlackPixel(d,screen));fg=color("#f2f5fa",WhitePixel(d,screen));
     accent=color("#395b80",bg);muted=color("#343f50",bg);
     win=XCreateSimpleWindow(d,root,panel?0:(sw-width)/2,panel?0:(sh-height)/2,(unsigned)width,(unsigned)height,0,bg,bg);
+    canvas=win;
     XStoreName(d,win,panel?"Chalk Panel":settings_mode?"Chalk Settings":"Chalk Launcher");
     XClassHint hint;hint.res_name=(char*)"chalk";hint.res_class=(char*)"Chalk";XSetClassHint(d,win,&hint);
+    wmprotocols=atom("WM_PROTOCOLS");
     wmdelete=atom("WM_DELETE_WINDOW"); XSetWMProtocols(d,win,&wmdelete,1);
     active_atom=atom("_NET_ACTIVE_WINDOW");
     if(panel) {
-        Atom owner=atom("_CHALK_PANEL_S0");
+        char selection_name[32];
+        snprintf(selection_name, sizeof selection_name, "_CHALK_PANEL_S%d", screen);
+        Atom owner=atom(selection_name);
         XGrabServer(d);
         if(XGetSelectionOwner(d,owner)!=None){XUngrabServer(d);XCloseDisplay(d);return 0;}
         XSetSelectionOwner(d,owner,win,CurrentTime);XUngrabServer(d);
@@ -202,42 +444,75 @@ int main(int argc,char **argv) {
         XChangeProperty(d,win,atom("_NET_WM_STRUT"),XA_CARDINAL,32,PropModeReplace,(unsigned char*)strut,4);
         XChangeProperty(d,win,atom("_NET_WM_STRUT_PARTIAL"),XA_CARDINAL,32,PropModeReplace,(unsigned char*)partial,12);
         XSelectInput(d,root,PropertyChangeMask);
+    } else {
+        highlight = color("#add6ff", fg);
+        field = color("#161e29", bg);
+        outline = color("#607994", fg);
+        secondary = color("#b2c0d1", fg);
+        heading_font = load_font("10x20");
+        normal_font = load_font("9x15");
+        small_font = load_font("7x13");
+        XSizeHints size = {0};
+        size.flags = PMinSize;
+        size.min_width = sw < 320 ? sw : 320;
+        size.min_height = sh < 230 ? sh : 230;
+        XSetWMNormalHints(d, win, &size);
+        filter_menu();
+        reveal_selection(0);
     }
     XSelectInput(d,win,ExposureMask|ButtonPressMask|KeyPressMask|StructureNotifyMask);
-    gc=XCreateGC(d,win,0,NULL);XMapRaised(d,win);XFlush(d);
+    gc=XCreateGC(d,win,0,NULL);
+    XSetGraphicsExposures(d, gc, False);
+    XMapRaised(d,win);XFlush(d);
     int running=1;
     while(running){
         while(XPending(d)){
             XEvent e;XNextEvent(d,&e);
-            if(e.type==ClientMessage&&(Atom)e.xclient.data.l[0]==wmdelete){running=0;break;}
-            if(e.type==DestroyNotify&&e.xdestroywindow.window==win){running=0;break;}
-            if(e.type==ButtonPress){
-                int x=e.xbutton.x,y=e.xbutton.y;
-                if(panel&&e.xbutton.button==Button1){if(x<100)run("launcher");else if(x<175)run("terminal");else if(x<255)run("settings");else for(int i=0;i<ntasks;i++)if(x>=task_start[i]&&x<task_end[i])activate(tasks[i]);}
-                else if(!panel&&e.xbutton.button==Button4){if(selected>0)selected--;}
-                else if(!panel&&e.xbutton.button==Button5){if(selected+1<nrows)selected++;}
-                else if(!panel&&e.xbutton.button==Button1&&y>=80&&(y-80)/24<visible_rows&&
-                    first_row+(y-80)/24<nrows){run(catalog()[rows[first_row+(y-80)/24]].id);running=0;}
+            if (e.type == ClientMessage && e.xclient.message_type == wmprotocols &&
+                e.xclient.format == 32 && (Atom)e.xclient.data.l[0] == wmdelete)
+                running = 0;
+            if (e.type == DestroyNotify && e.xdestroywindow.window == win)
+                running = 0;
+            if (e.type == ButtonPress) {
+                int x = e.xbutton.x;
+                if (!panel)
+                    running = menu_button(&e.xbutton);
+                else if (e.xbutton.button == Button1) {
+                    if (x < 100)
+                        run("launcher");
+                    else if (x < 175)
+                        run("terminal");
+                    else if (x < 255)
+                        run("settings");
+                    else
+                        for (int i = 0; i < ntasks; i++)
+                            if (x >= task_start[i] && x < task_end[i])
+                                activate(tasks[i], e.xbutton.time);
+                }
             }
-            if(!panel&&e.type==KeyPress){
-                KeySym k;char b[16];int len=XLookupString(&e.xkey,b,sizeof b,&k,NULL);size_t q=strlen(query);
-                if(k==XK_Escape)running=0;
-                else if(k==XK_Return&&nrows){run(catalog()[rows[selected]].id);running=0;}
-                else if(k==XK_Home)selected=0;
-                else if(k==XK_End&&nrows)selected=nrows-1;
-                else if(k==XK_Prior){selected-=visible_rows;if(selected<0)selected=0;}
-                else if(k==XK_Next&&nrows){selected+=visible_rows;if(selected>=nrows)selected=nrows-1;}
-                else if(k==XK_Up&&selected>0)selected--;
-                else if(k==XK_Down&&selected+1<nrows)selected++;
-                else if(k==XK_BackSpace&&q){query[q-1]=0;selected=0;}
-                else if(len==1&&isprint((unsigned char)b[0])&&q+1<sizeof query){query[q]=b[0];query[q+1]=0;selected=0;}
+            if (!panel && e.type == KeyPress)
+                running = menu_key(&e.xkey);
+            if (e.type == ConfigureNotify && e.xconfigure.window == win) {
+                width = e.xconfigure.width;
+                height = e.xconfigure.height;
+                if (!panel)
+                    reveal_selection(selected);
             }
-            if(e.type==ConfigureNotify&&e.xconfigure.window==win){width=e.xconfigure.width;height=e.xconfigure.height;}
+            if (!running)
+                break;
         }
         if(!running)break;
         if(panel)draw_panel();else draw_menu();
         fd_set fds;FD_ZERO(&fds);FD_SET(ConnectionNumber(d),&fds);
         struct timeval tick={1,0};(void)select(ConnectionNumber(d)+1,&fds,NULL,NULL,panel?&tick:NULL);
     }
+    if (menu_buffer)
+        XFreePixmap(d, menu_buffer);
+    if (heading_font)
+        XFreeFont(d, heading_font);
+    if (normal_font)
+        XFreeFont(d, normal_font);
+    if (small_font)
+        XFreeFont(d, small_font);
     XFreeGC(d,gc);XCloseDisplay(d);return 0;
 }
