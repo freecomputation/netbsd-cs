@@ -5,6 +5,7 @@ on:
     paths:
       - 'install.sh'
       - 'libexec/**'
+      - 'config/chalk/**'
       - 'research/**'
       - 'packages/**'
       - '.github/workflows/workstation-smoke.yml'
@@ -12,7 +13,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: workstation-smoke
+  group: workstation-smoke-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   install:
@@ -44,9 +45,10 @@ jobs:
             csupdate doctor
             csupdate check
             test "$(cat /var/db/netbsd-cs/current)" = "$GITHUB_SHA"
-            test -d "$(csupdate resources)"
+            test -s "$(csupdate resources)/library.html"
             useradd -m -s /bin/sh csstudent
             su -l csstudent -c '/usr/local/bin/csupdate init && /usr/local/bin/csupdate lab'
+            su -l csstudent -c '/usr/local/bin/csupdate chalk ui'
             su -l csstudent -c 'printf "personal\n" > "$HOME/.emacs"'
             printf 'yes\n' | sh install.sh --apply
             su -l csstudent -c '/usr/local/bin/csupdate init && test "$(cat "$HOME/.emacs")" = personal && test -d "$HOME/computation/algorithms"'
