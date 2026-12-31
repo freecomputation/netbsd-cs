@@ -1,25 +1,29 @@
 #!/bin/sh
 set -eu
 root=$1
-uname -a
+uname -srm
 sysctl hw.model hw.ncpu hw.physmem64
-ifconfig -l
 df -h /
-if sysctl kern.entropy.needed 2>/dev/null; then :; else echo 'Entropy status requires root.'; fi
+profile=core
+if [ -f /var/db/netbsd-cs/foundation.lock ] && [ ! -f /var/db/netbsd-cs/workstation.lock ]; then profile=foundation; fi
+echo "Checking the $profile profile. Run csupdate security for protection and advisory checks."
 rc=0
-for stem in $(awk '!/^#/ && NF {print $1}' "$root/packages/core.txt"); do
-    if pkg_info -e "$stem-[0-9]*"; then :; else echo "Missing package: $stem"; rc=1; fi
+for stem in $(awk '!/^#/ && NF {print $1}' "$root/packages/$profile.txt"); do
+    if ! pkg_info -e "$stem-[0-9]*" >/dev/null; then echo "Missing package $stem"; rc=1; fi
 done
-for cmd in cc c++ git python3.13 rustc emacs sbcl ocaml z3 mpicc wmaker sqlite3 maxima octave; do
-    if command -v "$cmd" >/dev/null 2>&1; then printf 'OK %s\n' "$cmd"; else printf 'Missing executable: %s\n' "$cmd"; rc=1; fi
-done
-if gp_cmd=$(sh "$root/libexec/cs-pari" resolve); then
-    printf 'OK PARI/GP (%s)\n' "$gp_cmd"
+set -- cc c++ git gmake cmake bash sbcl z3 sqlite3 maxima
+if [ "$profile" = core ]; then
+    set -- "$@" python3.13 rustc emacs ocaml mpicc wmaker octave
+    if gp_cmd=$(sh "$root/libexec/cs-pari" resolve); then
+        echo "OK PARI/GP ($gp_cmd)"
+    else echo 'Missing PARI/GP (gp or gp-2.15)'; rc=1; fi
 else
-    echo 'Missing executable: PARI/GP (gp or gp-2.15)'
-    rc=1
+    set -- "$@" tmux rg twm xterm
 fi
+for cmd do
+    if command -v "$cmd" >/dev/null 2>&1; then echo "OK $cmd"; else echo "Missing executable $cmd"; rc=1; fi
+done
 for cmd in dillo lynx firefox xfce4-terminal wpa_gui tint2 pcmanfm; do
-    if command -v "$cmd" >/dev/null 2>&1; then echo "Optional desktop tool present: $cmd"; else echo "Optional desktop tool absent: $cmd"; fi
+    if command -v "$cmd" >/dev/null 2>&1; then echo "Optional desktop tool present $cmd"; fi
 done
 exit "$rc"

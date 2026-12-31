@@ -13,14 +13,15 @@ done
 cd "$base"
 trusted_file "$state/catalog.sha256" && trusted_file SHA256 || exit 1
 [ "$(cksum -q -a SHA256 SHA256)" = "$(cat "$state/catalog.sha256")" ] || fail 'Catalog digest mismatch.'
-# SHA256 covers all profiles, the audit data and every file outside All.
 verify() { cksum -a SHA256 -c "$1" >/dev/null || fail "Integrity check failed for $1"; }
 case "${1:-list}" in
 list)
     echo 'Offline profiles and the number of matching package advisories'
     for file in profiles/*.list; do
         group=${file%.list}; group=${group#profiles/}
-        printf '%-15s %4d packages %4d advisories\n' "$group" "$(wc -l <"$file")" "$(wc -l <"profiles/$group.audit")"
+        packages=$(awk 'END {print NR+0}' "$file")
+        warnings=$(awk 'END {print NR+0}' "profiles/$group.audit")
+        printf '%-15s %4d packages %4d advisories\n' "$group" "$packages" "$warnings"
     done
     echo 'Review with csupdate offline show NAME. The advisory snapshot is dated 2026-12-24.'
     echo 'Use csupdate books and csupdate projects for the offline collection.'
@@ -67,7 +68,6 @@ else
     [ "$rc" = 0 ] || exit 1
 fi
 export PKG_PATH="$base/All"
-# Restrict resolution to verified packages from this profile, in dependency order.
 # A changed installation must be reconciled first. Never force a downgrade.
 set --
 while IFS= read -r name; do
