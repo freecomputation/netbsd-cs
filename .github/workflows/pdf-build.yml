@@ -1,0 +1,66 @@
+name: UNIX PDF build
+on:
+  push:
+    branches: [release/netbsd-pdf-viewer]
+    paths: ['.github/workflows/pdf-build.yml']
+permissions:
+  contents: read
+jobs:
+  cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify MuPDF source and second edition
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir pdf
+          gh release download unix-at-the-terminal-v2 -p UNIX.pdf -D pdf
+          echo 'd6557a8cc3307723b2043c5ae0b61b5f7b3f42a9d91eec199315f19fd3146489  pdf/UNIX.pdf' | sha256sum -c -
+          file=mupdf-1.28.5-source.tar.gz
+          curl -fLsS --retry 2 "https://casper.mupdf.com/downloads/archive/$file" -o "$file" || curl -fLsS --retry 2 "https://cdn.NetBSD.org/pub/pkgsrc/distfiles/LOCAL_PORTS/$file" -o "$file"
+          echo "a23e03cec246bb15aae904db210268d4f1a88799ae321c9a59fdd855bc8cada4aee9bbc4aa405e7584fa08a02aae4ec25c310c9090bdc1ecce92c8ef4e1d5a2e  $file" | sha512sum -c -
+          cat >pdf/rebuild.sh <<'END'
+          #!/bin/sh
+          set -eu
+          export PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/bin:/usr/X11R7/bin
+          mkdir musrc
+          tar xzf mupdf-1.28.5-source.tar.gz -C musrc --strip-components 1
+          cd musrc
+          sed 's/bswap32/mup_bswap32/g' source/fitz/crypt-sha2.c >fixed.c
+          mv fixed.c source/fitz/crypt-sha2.c
+          gmake -j3 OUT=build/offline build=release HAVE_X11=yes HAVE_GLUT=no HAVE_CURL=no HAVE_LIBCRYPTO=no HAVE_OBJCOPY=no USE_ARGUMENT_FILE=no X11_CFLAGS=-I/usr/X11R7/include X11_LIBS="-L/usr/X11R7/lib -lX11 -lXext" XLDFLAGS="-Wl,-rpath,/usr/X11R7/lib" XLIBS="-lpthread" XCFLAGS="-O1 -D_NETBSD_SOURCE" html=no mujs=no xps=no extract=no barcode=no build/offline/mupdf-x11 build/offline/mutool
+          cp build/offline/mupdf-x11 build/offline/mutool COPYING ../pdf/
+          END
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d
+        with:
+          release: '11.1'
+          arch: x86_64
+          mem: '5120'
+          cpu: '3'
+          copyback: true
+          run: |
+            set -eu
+            sh build/prepare-vm.sh
+            export PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/X11R7/bin:$PATH
+            pkgin -y update
+            pkgin -y install gmake bash pkgconf
+            sh pdf/rebuild.sh >build.log 2>&1 || { tail -70 build.log; exit 1; }
+            ldd pdf/mupdf-x11 >pdf/linked.txt
+            cat pdf/linked.txt
+            if grep -E 'not found|/usr/pkg/' pdf/linked.txt; then exit 1; fi
+            pdf/mutool draw -q -o /tmp/page%d.png -r 40 pdf/UNIX.pdf 1,35,96
+            test -s /tmp/page96.png
+            tar cf pdf.tar pdf
+            rm -rf musrc
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pdf
+          path: |
+            pdf.tar
+            mupdf-1.28.5-source.tar.gz
+          compression-level: 0
+          if-no-files-found: error
