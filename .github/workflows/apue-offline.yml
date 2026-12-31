@@ -70,11 +70,11 @@ jobs:
             cp /root/.twmrc /tmp/before-twm
             export http_proxy=http://127.0.0.1:1 https_proxy=http://127.0.0.1:1 ftp_proxy=http://127.0.0.1:1
             sh update.sh plan
-            echo yes | sh update.sh install
+            echo yes | sh update.sh upgrade
             sh update.sh install </dev/null
             sh update.sh check
             sh update.sh audit || { echo "Review previously installed VM packages"; }
-            printf 'offline-risk\nyes\nyes\n' | sh update.sh install full
+            printf 'offline-risk\nyes\nyes\n' | sh update.sh upgrade full
             sh update.sh install full </dev/null
             sh update.sh check full
             cmp /root/.twmrc /tmp/before-twm
