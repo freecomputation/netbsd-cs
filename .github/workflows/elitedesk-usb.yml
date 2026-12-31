@@ -1,0 +1,97 @@
+name: EliteDesk APUE USB
+on:
+  push:
+    branches: [release/elitedesk-apue-11.1]
+    paths: ['.github/workflows/elitedesk-usb.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y qemu-system-x86 tesseract-ocr bmake
+          sed '/^iso=/,$d' elitedesk/build.sh | bash -e
+          cat >dist/README.txt <<'TXT'
+          HP EliteDesk 800 G1 | Legacy BIOS USB installer | Experimental
+          Verify SHA512, decompress .img.gz and raw-write the .img to a spare USB drive.
+          This erases the USB stick. Choose F9, Legacy Boot Sources, USB hard drive.
+          Confirm NetBSD starts before making any partition changes. Back up first.
+          Choose Full installation and use the install image for sets. Create a regular user.
+          After reboot, reinsert USB. Identify the correct sd device with dmesg.
+          If the stick is sd0, as root run mount -t ffs -o ro /dev/sd0a /mnt
+          As your regular user run sh /mnt/apue/start.sh then cd ~/apue and make trace.
+          Alternatively extract apue.tgz in a fresh directory and run sh apue/start.sh.
+          The C lab works offline. Optional Chalk packages need networking. Use Ethernet.
+          NETGEAR A8000 support unconfirmed. No physical installation test. Unsigned.
+          TXT
+          cp dist/README.txt kit/
+          mv kit apue
+          tar czf dist/apue.tgz apue
+          curl -fL --retry 3 https://cdn.netbsd.org/pub/NetBSD/images/11.1/NetBSD-11.1-amd64-bios-install.img.gz -o base.gz
+          echo '547d65b8909d9dabdce737dae34cb1c5cccdb18a8013ed22bd0c1f2703f43977811b5bcadb8597a2889677f19946cd0a2a49b1a5ca31004d6b628433de83c7ad  base.gz' | sha512sum -c -
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d
+        with:
+          release: '11.1'
+          arch: x86_64
+          mem: '4096'
+          cpu: '2'
+          copyback: true
+          run: |
+            set -eu
+            gzip -dc base.gz >usb.img
+            vnconfig vnd0 "$PWD/usb.img"
+            disklabel vnd0
+            mkdir /tmp/media
+            mount -t ffs -o noatime /dev/vnd0a /tmp/media
+            df -h /tmp/media
+            cp -R apue /tmp/media/
+            umount /tmp/media
+            mount -t ffs -o ro /dev/vnd0a /tmp/media
+            diff -r apue /tmp/media/apue
+            umount /tmp/media
+            vnconfig -u vnd0
+            make -C apue/lab check
+            make -C apue/lab clean
+            gzip -1c usb.img >dist/NetBSD-CS-11.1-EliteDesk-BIOS-USB.img.gz
+            rm usb.img
+      - name: Verify USB mass storage boot without optical or internal disk
+        run: |
+          set -eo pipefail
+          gzip -dc dist/*.img.gz >test.img
+          fdisk -l test.img
+          { for i in 1 2 3 4; do sleep 15; echo "screendump $PWD/boot$i.ppm"; done; sleep 2; echo quit; } |
+            timeout 100 qemu-system-x86_64 -m 1536 -nic none -display none -monitor stdio -device qemu-xhci -drive if=none,id=stick,file=test.img,format=raw,snapshot=on -device usb-storage,drive=stick,bootindex=1 >monitor.log
+          for shot in boot*.ppm; do tesseract "$shot" stdout 2>/dev/null; done >boot.txt
+          cat boot.txt
+          grep -Eiq 'NetBSD/amd64|NetBSD 11|sysinst|installation language|Install NetBSD|installation messages' boot.txt
+          cd dist
+          sha512sum *.img.gz apue.tgz README.txt >SHA512
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: elitedesk
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/release/elitedesk-apue-11.1'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: elitedesk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha512sum -c SHA512
+          tag=elitedesk-usb-11.1-rc${GITHUB_RUN_NUMBER}
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "NetBSD-CS 11.1 · EliteDesk APUE BIOS USB (experimental)" --notes-file README.txt *.img.gz apue.tgz SHA512 README.txt
