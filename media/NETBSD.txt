@@ -1,0 +1,117 @@
+NETBSD ON THE ELITEDESK                            A practical reading plan
+Offline edition 1   /   NetBSD 11.1 amd64   /   X11 and twm
+
+Use Space to go forward, b to go back and q to leave these notes.
+Return to the menu with sh ~/shelf/start.sh. Choose 1 for the Guide.
+In the viewer type / followed by a word and Enter. Press n to repeat.
+Use + and - for zoom. Press q to close the book.
+
+01   Find your way through the system
+Open The NetBSD Guide. Search for "Afterboot" or "first steps". Then
+try these at a normal $ prompt in a second xterm.
+
+    uname -srm
+    id
+    pwd
+    df -h
+    man hier
+
+Your home holds your work. /etc holds machine configuration. /usr/pkg
+is usually where third-party packages go. The programs in ~/shelf stay
+inside that folder. Compare ls /bin and ls /usr/pkg/bin. Which directory
+holds sh? Where is bash? The command "command -v bash" tells you what
+your current shell would run. The # prompt after su - means root.
+Use exit to get back to your own account before reading or doing labs.
+
+02   Follow a USB stick from the kernel to a file
+Search the Guide for "mount_msdos". Before inserting the stick, run
+"mount" to see which devices are already in use. Insert it and run
+
+    dmesg | tail -20
+    usbdevs -v
+    disklabel sd0
+
+The umass line describes USB storage. sd0 is a disk name. A fictitious
+disklabel is a view synthesized by the kernel. It does not prove a
+filesystem type. On this particular FAT stick the filesystem previously
+started at sector zero. Only if sd0 is that same stick and /mnt is free,
+use these commands individually, stopping if any command fails.
+
+    su -
+    mount -t msdos -o ro /dev/sd0d /mnt
+    ls -lh /mnt
+    exit
+
+Read-only mode protects the source. As yourself, copy a file with
+cp -i /mnt/UNIX.pdf ~/ if it is present. Case matters. To disconnect,
+leave /mnt in every shell, then use su - followed by umount /mnt and
+exit. If umount reports busy, close any program reading that filesystem.
+Do not remove the drive until unmount succeeds.
+
+03   See what is actually installed
+Search for "pkgsrc". Binary packages and base-system programs have
+different inventories. For installed packages and Python names use
+
+    pkg_info | less
+    pkg_info | grep -i python
+    ls /usr/pkg/bin/python*
+
+A versioned command such as python3.13 may exist even when python3 does
+not. Use the name you actually found with --version. To find the files
+owned by a package use pkg_info -L followed by its full package name.
+For base commands, try man ls and man 2 open. The number 2 selects the
+system call. If a man page is missing check that the man set is installed.
+
+04   Diagnose networking without needing the Internet
+Search for "networking". Run ifconfig -a. lo0 is the loopback device.
+Try ping -c 3 127.0.0.1. Success tests the local stack only. Compare
+dmesg | grep -E 'wm[0-9]|ugen|ethernet' with the interface names.
+A ugen attachment alone means generic USB access. A usable network
+driver must create an interface. Look for wm0 on the onboard Ethernet
+controller. If present, run ifconfig wm0 and man wm. An active link,
+an IP address, a default route (netstat -rn) and name resolution
+(cat /etc/resolv.conf) are four different things to check.
+
+05   Read a process while it runs
+In a second terminal enter sleep 120. In your first terminal run
+
+    ps -ax | grep sleep
+    man 1 ps
+    man 2 fork
+    man 2 execve
+    man 2 wait
+
+Return to the sleep terminal and interrupt it with Ctrl-C. Repeat ps.
+Where did the process go? Read the process chapters in menu item 4.
+For working copies of the exercises use a new directory as yourself.
+
+    work=$(mktemp -d "$HOME/labs.XXXXXX")
+    cp -R ~/shelf/library/unix2/src "$work/"
+    cd "$work/src"
+    make check
+
+06   From user space into the kernel
+Search the Guide for "kernel". Read your running kernel identity with
+sysctl kern.version. Try sysctl hw.model and sysctl hw.ncpu. Compare
+the results with uname -a. Read man 2 sysctl and man 9 intro if present.
+Use Internals for design background. Its examples describe older kernels.
+Check assumptions against 11.1 manuals and matching sources before making
+changes. No rebuild is required for these exercises.
+
+07   Media desk
+Run sh ~/shelf/start.sh pdf "$HOME/UNIX.pdf" or choose 4 for the bundled
+edition. Choose d with a readable, unencrypted video DVD inserted. This
+plays title 1 directly. To select title 2 or a different device use
+
+    sh ~/shelf/start.sh dvd 2 /dev/rcd0d
+
+A readable DVD image path can replace the device. Try /dev/cd0d if the
+raw device fails. Check ls -l /dev/*cd0* and id if permission is denied.
+Do not launch a media player as root. No CSS decryption, region override
+or interactive disc menus are supplied. Choose v to play a local file.
+Use Space to pause, arrows to seek, f for full screen and q to quit.
+For audio checks use audiocfg list and mixerctl -a.
+
+Use trusted files only. Review menu a before using the player. Bundled
+software does not update with pkgin. Keep the original archive for backup.
+See CREDITS for sources, notices and license details.
