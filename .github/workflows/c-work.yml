@@ -31,7 +31,7 @@ jobs:
           release: '11.1'
           arch: x86_64
           mem: '4096'
-          cpu: '3'
+          cpu: '4'
           copyback: false
           run: |
             sh cwork/vm.sh
