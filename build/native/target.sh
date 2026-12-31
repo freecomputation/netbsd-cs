@@ -16,25 +16,33 @@ install)
     done
     base=usr/local/share/netbsd-cs/offline
     [ ! -e "$base" ] && [ ! -L "$base" ] || exit 1
+    kib=$(stat -f %z /amd64/offline.tar)
+    available=$(df -kP usr/local/share/netbsd-cs | awk 'NR==2 {print $4}')
+    if [ "${available:-0}" -lt "$((kib / 1024 + 1048576))" ]; then
+        echo 'Insufficient room for the catalog and installed packages. Use a larger system partition.' >&2
+        exit 1
+    fi
     echo 'Copying the verified offline package catalog and courses.'
     tar -xpf /amd64/offline.tar -C usr/local/share/netbsd-cs
     chroot /targetroot /bin/sh "/$base/bootstrap.sh" --fresh-sysinst
     ;;
-accounts)
+rootcheck|accounts)
     [ -f var/db/netbsd-cs/foundation.lock ] || exit 1
-    awk -F: '
+    # Never copy password fields into the installer, its script or its logs.
+    awk -F: -v mode="$1" '
         $2 == "" {empty++}
         length($2) > 12 && $2 !~ /^[!*]/ {
             if ($1 == "root" && $3 == 0) administrator++
             if ($3 >= 1000 && $3 < 60000 && $10 !~ /nologin$/) user++
         }
         END {
+            if (mode == "rootcheck") exit administrator != 1
             if (empty || administrator != 1 || !user) {
                 print "Account setup incomplete. Set both the root password and a password for an ordinary user."
                 exit 1
             }
+            print "Verified NetBSD-CS account setup."
         }' etc/master.passwd
-    echo 'Verified NetBSD-CS account setup.'
     ;;
 *) exit 2;;
 esac

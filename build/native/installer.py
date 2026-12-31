@@ -3,10 +3,12 @@ from pathlib import Path
 import os
 import re
 import subprocess
-from disk import EPOCH, digest
 
-HERE = Path(__file__).resolve().parent
-SETUP = r'''	/* NetBSD-CS requires a separately mounted, fresh target. */
+import accounts
+from disk import EPOCH
+import inputs
+
+SETUP = '''	/* NetBSD-CS requires a separately mounted, fresh target. */
 	if (strcmp(target_prefix(), "/targetroot") != 0 ||
 	    run_program(RUN_DISPLAY | RUN_PROGRESS,
 	    "/bin/sh /etc/netbsd-cs/target.sh install") != 0) {
@@ -42,6 +44,8 @@ The additional profiles can be installed later from the local catalog.''',
     'force_rootpw': '''Choose a strong, unique password for root. Empty passwords cannot
 complete setup. Next, select Add a user for your everyday account.''',
     'configmenu': 'Use Add a user before finishing. Both accounts need passwords.',
+    'rootpw': 'Set or change the root password now?',
+    'addusername': 'Username to add (up to 16 lowercase letters, digits or underscores)',
     'instcomplete': '''The installation of NetBSD-CS is now complete.
 
 Exit the installer. Wait for power off, remove the installation medium
@@ -73,10 +77,10 @@ def patch(directory):
     md = directory/'arch/amd64/md.h'
     md.write_text(substitute(md.read_text(), 'DEFROOTSIZE\t128', 'DEFROOTSIZE\t12288'))
     language = directory/'msg.mi.en'
-    text = language.read_text()
+    text = substitute(language.read_text(), 'message empty {***EMPTY***}', 'message empty {required}')
     for key, value in MESSAGES.items():
         text, count = re.subn(r'(?m)^message ' + key + r'\s+\{[^{}]*\}',
-                              'message ' + key + '\n{' + value + '\n}', text)
+                              'message ' + key + '\n{' + value + '}', text)
         if count != 1:
             raise ValueError(f'unexpected sysinst message {key}')
     language.write_text(text + '''
@@ -97,48 +101,18 @@ letters, digits or underscores. Use at most 16 characters.}
     menus.write_text(text)
     util = directory/'util.c'
     util.write_text(substitute(util.read_text(), 'process_menu(MENU_distmedium, &status);',
-        'strlcpy(ext_dir_bin, "/amd64/binary/sets", sizeof ext_dir_bin);\n\t\t\t\tstatus = SET_OK;'))
-    config = directory/'configmenu.c'
-    text = substitute(config.read_text(), '\t\t*ce = conf;', '''		/* Keep network, service and package setup out of the offline install. */
-		if (opt != CONFIGOPT_TZ && opt != CONFIGOPT_ROOTSH &&
-		    opt != CONFIGOPT_ROOTPW && opt != CONFIGOPT_ADDUSER &&
-		    opt != CONFIGOPT_ADD_ENTROPY && opt != CONFIGOPT_CGD &&
-		    opt != CONFIGOPT_LVM && opt != CONFIGOPT_RAIDFRAME)
-			continue;
-		*ce = conf;''')
-    text = substitute(text, 'inwheel = ask_yesno(MSG_addusertowheel);', '''if (username[0] < 'a' || username[0] > 'z' || strlen(username) > 16 ||
-	    strspn(username, "abcdefghijklmnopqrstuvwxyz0123456789_") != strlen(username)) {
-		hit_enter_to_continue(MSG_cs_baduser, NULL);
-		return 0;
-	}
-	inwheel = ask_noyes(MSG_addusertowheel) == 1;''')
-    # Never run passwd on an existing login after a failed useradd.
-    text = substitute(text, '''	if (inwheel)
-		run_program(RUN_PROGRESS | RUN_CHROOT,
-		    "/usr/sbin/useradd -m -s %s -G wheel %s",
-		    ushell, username);
-	else
-		run_program(RUN_PROGRESS | RUN_CHROOT,
-		    "/usr/sbin/useradd -m -s %s %s", ushell, username);''', '''	if (run_program(RUN_PROGRESS | RUN_CHROOT,
-	    inwheel ? "/usr/sbin/useradd -m -s %s -G wheel %s" :
-	    "/usr/sbin/useradd -m -s %s %s", ushell, username) != 0) {
-		hit_enter_to_continue(MSG_cs_baduser, NULL);
-		return 0;
-	}''')
-    config.write_text(text)
+        'strlcpy(ext_dir_bin, "/amd64/binary/sets", sizeof ext_dir_bin);\n				status = SET_OK;'))
+    accounts.patch(directory/'configmenu.c', substitute)
 
 
 def build(cache, work):
-    pins = {name: sha for sha, name in (line.split() for line in
-            (HERE.parent/'source-sha512.txt').read_text().splitlines())}
     work.mkdir(mode=0o700)
     parts = {'src.tgz': ['usr.sbin/Makefile.inc', 'usr.sbin/sysinst', 'sbin/gpt', 'sbin/fsck',
                          'distrib/notes/common/legal.common'],
              'syssrc.tgz': ['sys/conf/osrelease.sh', 'sys/sys/param.h']}
     for name, paths in parts.items():
         archive = cache/'src'/name
-        if archive.is_symlink() or digest(archive, 'sha512') != pins[name]:
-            raise ValueError(f'wrong source archive {name}')
+        inputs.check(archive, inputs.SOURCES[name], 'sha512')
         subprocess.run(['tar', '-xzf', archive, '--exclude', '*/CVS/*', '-C', work,
                         *('usr/src/'+item for item in paths)], check=True)
     src = (work/'usr/src').resolve()
