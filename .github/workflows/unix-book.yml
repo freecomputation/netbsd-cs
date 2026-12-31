@@ -1,0 +1,59 @@
+name: UNIX textbook
+on:
+  push:
+    branches: [books/unix-at-the-terminal]
+    paths: ['.github/workflows/unix-book.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and verify both editions
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-reportlab fonts-dejavu-core poppler-utils
+          cd book
+          echo '2bb020ef889169f997a089cdda098433882389c805950a175213efe7d7745f59  listings.md' | sha256sum -c -
+          /usr/bin/python3 build.py
+          cp read.sh README.md unix/
+          pdfinfo unix/UNIX.pdf | grep -E '^Pages: +73$'
+          pdftotext unix/UNIX.pdf /tmp/export
+          grep -F 'Publishing a complete report' /tmp/export
+          test "$(find unix/src -name '*.c' | wc -l)" -eq 27
+          make -C unix/src check
+          make -C unix/src clean
+          mkdir dist
+          cp unix/UNIX.* dist/
+          tar czf dist/unix.tgz unix
+          mkdir /tmp/verify
+          tar xzf dist/unix.tgz -C /tmp/verify
+          diff -r unix /tmp/verify/unix
+          cd dist
+          sha512sum UNIX.txt UNIX.pdf unix.tgz >SHA512
+          sha256sum unix.tgz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unix-book
+          path: book/dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unix-book
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha512sum -c SHA512
+          tag=unix-at-the-terminal-v1
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title 'UNIX at the Terminal · Field edition 1' --notes 'Independent NetBSD 11.1 systems programming course. Download unix.tgz for both editions, chapter selector, 27 C programs and tests. Extract as an ordinary user in a fresh directory with tar xzf unix.tgz, then cd unix and sh read.sh 1. No system installation required. The PDF and text are also available individually. NetBSD lab verification https://github.com/freecomputation/netbsd-cs/actions/runs/52905590502' UNIX.pdf UNIX.txt unix.tgz SHA512
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | [.name,.size,.digest] | @tsv)'
