@@ -2,56 +2,62 @@
 set -eu
 root=$1; action=$2
 [ "$(id -u)" != 0 ] || { echo 'Run as ordinary user.' >&2; exit 1; }
+base=/usr/local/share/netbsd-cs/offline/projects
+prepare() {
+    dir=$1
+    [ ! -e "$dir" ] && [ ! -L "$dir" ] || { echo "Already exists at $dir. Preserve your checkout." >&2; exit 1; }
+    if [ -d "$base" ]; then
+        archive=$base/wmaker.tar
+        [ -f "$archive" ] && [ ! -L "$archive" ] &&
+            [ "$(cksum -q -a SHA256 "$archive")" = d2add730ea748707e1bb1bb5c7d4416bec9cdff1b421526daf2d01fea27c4f24 ] || {
+            echo 'Unexpected Window Maker archive. Check csupdate offline verify.' >&2; exit 1;
+        }
+        mkdir "$dir"
+        tar -xf "$archive" -C "$dir"
+        git -C "$dir" init -q
+        git -C "$dir" add -f .
+        [ "$(git -C "$dir" write-tree)" = d9f47e3cdd68b10368923766c58f04c4e068fb26 ] || exit 1
+    else
+        git clone --branch wmaker-0.96.0 --single-branch https://github.com/window-maker/wmaker.git "$dir"
+        [ "$(git -C "$dir" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3 ] || { echo 'Unexpected upstream revision.' >&2; exit 1; }
+    fi
+    for patch in "$root"/config/chalk/0*.patch; do git -C "$dir" apply "$patch"; done
+    /usr/pkg/bin/python3.13 "$root/config/chalk/brand.py" "$dir"
+    git -C "$dir" diff --check
+}
 case "$action" in
 source)
     dir="$HOME/computation/operating-systems/chalk"
-    [ ! -e "$dir" ] && [ ! -L "$dir" ] || { echo "Already exists: $dir; preserve your checkout."; exit 1; }
     mkdir -p "$(dirname "$dir")"
-    git clone --branch wmaker-0.96.0 --single-branch https://github.com/window-maker/wmaker.git "$dir"
-    [ "$(git -C "$dir" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3 ] || { echo 'Unexpected upstream revision; refusing patch.' >&2; exit 1; }
-    for patch in "$root"/config/chalk/0*.patch; do
-        git -C "$dir" apply "$patch"
-    done
-    /usr/pkg/bin/python3.13 "$root/config/chalk/brand.py" "$dir"
-    echo "Chalk derivative source ready: $dir"
-    echo 'Stock Window Maker remains installed. See csupdate chalk help.'
-    ;;
+    prepare "$dir"
+    echo "Chalk derivative source ready at $dir"
+    echo 'Stock Window Maker remains installed. See csupdate chalk help.';;
 build)
     [ "$(uname -s)" = NetBSD ] || { echo 'Native Chalk build requires NetBSD.' >&2; exit 1; }
     export PATH=/usr/pkg/bin:/usr/pkg/sbin:/usr/X11R7/bin:/usr/bin:/bin:/usr/sbin:/sbin
     missing=0
-    for tool in git cc gmake autoconf automake libtoolize pkg-config gettext makeinfo; do
-        if ! command -v "$tool" >/dev/null 2>&1; then
-            echo "Missing build tool: $tool" >&2
-            missing=1
-        fi
+    for tool in git cc gmake autoconf automake libtoolize pkg-config gettext makeinfo python3.13; do
+        if ! command -v "$tool" >/dev/null 2>&1; then echo "Missing build tool $tool" >&2; missing=1; fi
     done
     [ "$missing" = 0 ] || { echo 'See csupdate chalk help for build prerequisites.' >&2; exit 1; }
     [ -d /usr/X11R7/include/X11 ] || { echo 'Install the NetBSD X11 development sets first.' >&2; exit 1; }
-    base="$HOME/computation/operating-systems/chalk-builds"
+    builds="$HOME/computation/operating-systems/chalk-builds"
     umask 077
-    mkdir -p "$base"
-    work=$(mktemp -d "$base/build.XXXXXXXX")
+    mkdir -p "$builds"
+    work=$(mktemp -d "$builds/build.XXXXXXXX")
     prefix="$work/install"
     log="$work/build.log"
-    echo "Experimental build directory: $work"
-    echo "Build log: $log"
-    # Never reuse or overwrite a user's source checkout or working window manager.
+    echo "Experimental build directory $work"
+    echo "Build log $log"
+    prepare "$work/source"
     run() {
-        printf 'Running: %s\n' "$*" >&2
+        printf 'Running %s\n' "$*" >&2
         if ! "$@" >> "$log" 2>&1; then
-            echo "Build step failed; see $log" >&2
+            echo "Build step failed. See $log" >&2
             tail -n 40 "$log" >&2
             exit 1
         fi
     }
-    run git clone --branch wmaker-0.96.0 --single-branch https://github.com/window-maker/wmaker.git "$work/source"
-    [ "$(git -C "$work/source" rev-parse HEAD)" = d0aa2cefcdd3ea72fa463213314757647cde46b3 ] || { echo 'Unexpected upstream revision; refusing build.' >&2; exit 1; }
-    for patch in "$root"/config/chalk/0*.patch; do
-        run git -C "$work/source" apply "$patch"
-    done
-    run /usr/pkg/bin/python3.13 "$root/config/chalk/brand.py" "$work/source"
-    run git -C "$work/source" diff --check
     cd "$work/source"
     export PKG_CONFIG_PATH=/usr/pkg/lib/pkgconfig:/usr/pkg/share/pkgconfig:/usr/X11R7/lib/pkgconfig
     export CPPFLAGS="-I/usr/pkg/include -I/usr/X11R7/include"
@@ -63,10 +69,8 @@ build)
     mkdir "$work/test-home"
     run env HOME="$work/test-home" "$prefix/bin/wmaker" --version
     printf '%s\n' "$prefix/bin/wmaker" > "$work/BUILT"
-    echo "Chalk compiled and installed privately: $prefix/bin/wmaker"
-    echo 'Version check passed; graphical runtime has NOT been validated.'
-    echo 'Your current desktop and session configuration have not been changed.'
-    ;;
+    echo "Chalk compiled and installed privately at $prefix/bin/wmaker"
+    echo 'Your current desktop and session configuration have been preserved.';;
 ui|appearance) exec sh "$root/libexec/cs-chalk-ui" "$root" "$action";;
 enable|disable|status) exec sh "$root/libexec/cs-chalk-session" "$root" "$action" "${3:-}";;
 help) cat "$root/docs/chalk.md";;

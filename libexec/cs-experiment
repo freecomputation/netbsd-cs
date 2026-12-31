@@ -1,5 +1,5 @@
 #!/bin/sh
-# Each experiment is a distinct shell process so that any failed command
+# Each experiment is a distinct shell process so that a failed command
 # terminates it, including when the caller collects several results.
 set -eu
 src=$1/research; lab=$2; tmp=$3; tool=$4; base=$5
@@ -26,10 +26,10 @@ case "$lab" in
     threads) compile parallel-computing/threads -pthread; check 5050 "$tmp/program";;
     paging) check '9 10' awk -f "$src/operating-systems/paging.awk";;
     closure) check '14 11' lua5.4 "$src/languages/scope.lua";;
-    automaton) check 16 sbcl --no-userinit --no-sysinit --script "$src/languages/automaton.lisp";;
+    automaton) check 16 sbcl --noinform --no-userinit --no-sysinit --script "$src/languages/automaton.lisp";;
     bisection) python3.13 "$src/mathematics/numerics.py";;
     invariant) check unsat z3 "$src/formal-methods/invariant.smt2";;
-    sql) check 6 sqlite3 :memory: < "$src/languages/query.sql";;
+    sql) check 6 sqlite3 -batch -bail :memory: < "$src/languages/query.sql";;
     reach) check 'A B C D' sqlite3 -batch -bail :memory: < "$src/languages/reach.sql";;
     pari) printf '2+2\n' | check 4 "$tool" -fq;;
     apue|unix|cwork)
