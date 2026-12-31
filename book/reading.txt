@@ -25,3 +25,11 @@ frame|a zero-length record is accepted. Distinguish a valid empty record from th
 loop|the kernel supplies a port. The descriptor b uses an implicit local binding when sending. Which socket owns the port printed here?
 supervise|the policy turns status 75 into a delay. Determine how many total forks can occur and how long the policy itself deliberately sleeps.
 journal|a visible name changes. Identify every earlier return that can leave an old report in place. Then consider a disk error first reported at close.
+position|the sequential cursor is deliberately set. Circle the only ordinary read. Explain why the buffer peek need not contain a string terminator for the two %c conversions.
+flags|two getters operate on the same descriptor. Identify where each flag actually lives. Predict the output if the last queries use p[0] instead of other.
+empty|a failed read counts as a successful observation. The short-circuit test inspects errno only if read has actually reported failure.
+broken|the process chooses a signal disposition. Distinguish detecting the expected error from successfully sending a message.
+fifo|the channel loses its last name. Draw the two surviving references. Compare the lifetime with the hard-link experiment and the separate question of whether data persists.
+half|the request side reaches EOF. Follow the response byte back over the same socket pair. Which endpoint remains eligible to write?
+tcp|accept returns the connected peer. Draw a separate line for the listening descriptor. Identify what survives its close.
+pipeline|the parent gives up its last writer. Check the order of both waits. Explain why combining the calls with short-circuit OR could skip reaping one child.
