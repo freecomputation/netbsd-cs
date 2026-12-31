@@ -1,0 +1,62 @@
+#!/bin/sh
+# Each experiment is a distinct shell process so that any failed command
+# terminates it, including when the caller collects several results.
+set -eu
+src=$1/research; lab=$2; tmp=$3; tool=$4; base=$5
+export LC_ALL=C
+check() {
+    expected=$1
+    shift
+    observed=$("$@")
+    if [ "$expected" != "$observed" ]; then
+        printf '  Expected: %s\n  Observed: %s\n' "$expected" "$observed" >&2
+        exit 1
+    fi
+    printf '  %s\n' "$observed"
+}
+compile() {
+    file=$1
+    shift
+    cc -std=c99 -Wall -Wextra -Werror "$@" "$src/$file.c" -o "$tmp/program"
+}
+case "$lab" in
+    insertion) compile algorithms/insertion; check '1 2 3 4 5' "$tmp/program";;
+    paths) compile algorithms/paths; check 'distance 3, paths 3' "$tmp/program";;
+    machine) compile architecture/machine; check 42 "$tmp/program";;
+    threads) compile parallel-computing/threads -pthread; check 5050 "$tmp/program";;
+    paging) check '9 10' awk -f "$src/operating-systems/paging.awk";;
+    closure) check '14 11' lua5.4 "$src/languages/scope.lua";;
+    automaton) check 16 sbcl --no-userinit --no-sysinit --script "$src/languages/automaton.lisp";;
+    bisection) python3.13 "$src/mathematics/numerics.py";;
+    invariant) check unsat z3 "$src/formal-methods/invariant.smt2";;
+    sql) check 6 sqlite3 :memory: < "$src/languages/query.sql";;
+    reach) check 'A B C D' sqlite3 -batch -bail :memory: < "$src/languages/reach.sql";;
+    pari) printf '2+2\n' | check 4 "$tool" -fq;;
+    apue|unix|cwork)
+        work=$(mktemp -d "$tmp/$lab.XXXXXXXX")
+        case "$lab" in
+            apue) sh "$src/operating-systems/material.sh" "$work"; cd "$work/labs"; make check;;
+            unix) cp -R "$base/books/unix2/src" "$work/"; cd "$work/src"; make check;;
+            cwork) cp -R "$base/books/workbench" "$work/"; cd "$work/workbench"; sh build.sh; sh test.sh;;
+        esac
+        sh "$src/operating-systems/check-copy.sh" ./copy;;
+    client) cd "$base/projects/lc"; make test-client;;
+    checkpoint)
+        work=$(mktemp -d "$tmp/checkpoint.XXXXXXXX")
+        for mode in interrupted uninterrupted; do
+            dir=$work/$mode
+            mkdir -m 700 "$dir"
+            printf '\001\000\003\350\001\001\000\001\002\002\000\000\004\003\002\000\003\000\001\000\005\000\000\002\007\000\000\000' >"$dir/program"
+            "$tool" init "$dir" 00112233445566778899aabbccddeeff
+            if [ "$mode" = interrupted ]; then
+                rc=0
+                "$tool" resume "$dir" 777 || rc=$?
+                [ "$rc" = 10 ]
+            fi
+            "$tool" resume "$dir" 5000
+            [ "$(wc -c <"$dir/state")" -eq 136 ]
+        done
+        cmp "$work/interrupted/state" "$work/uninterrupted/state"
+        check befc3695521865dfa11abb92ce3e08f4f8e02f72a3e587d4f26202472fa6e038 cksum -q -a SHA256 "$dir/state";;
+    *) exit 2;;
+esac

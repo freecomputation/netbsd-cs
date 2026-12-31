@@ -2,96 +2,82 @@
 set -eu
 root=$1
 shift
-
+base=/usr/local/share/netbsd-cs/offline
 catalog() {
     cat <<'LABS'
 insertion     C insertion sort
+paths         Breadth-first shortest paths
+machine       Eight-bit stack machine
+paging        FIFO page replacement
 threads       POSIX thread reduction
-bisection     Numerical bisection in Python
+closure       Lua lexical scope
+automaton     Finite automaton in Common Lisp
 invariant     SMT invariant with Z3
 sql           SQL aggregation with SQLite
-pari          PARI/GP arithmetic
+reach         Graph traversal and rollback in SQLite
+apue          Six UNIX programming exercises and binary copy tests
+bisection     Numerical bisection in Python (workstation)
+pari          PARI/GP arithmetic (workstation)
+unix          UNIX at the Terminal (offline edition)
+cwork         C at Work (offline edition)
+checkpoint    Suspend and resume a computation (offline edition)
+client        Local command transport test (offline edition)
 LABS
 }
-
 case "${1:-}" in
     -h|--help)
-        printf '%s\n' 'Usage: csupdate lab [LAB ... | --list]' \
-            'Run the full suite or select experiments by ID. Use --list to find IDs.'
-        exit 0
-        ;;
+        printf '%s\n' 'Usage: csupdate lab [LAB ... | --list | --all]' \
+            'Run the installed profile, select experiments by ID, or require every experiment.'
+        exit 0;;
     --list) [ "$#" -eq 1 ] || exit 2; catalog; exit 0;;
 esac
-
-lab_ids=" $(catalog | awk '{printf "%s ", $1}')"
+ids=" $(catalog | awk '{printf "%s ", $1}')"
 if [ "$#" -eq 0 ]; then
-    # The catalog contains fixed, whitespace-separated IDs.
-    set -- $lab_ids
+    set -- insertion paths machine paging threads closure automaton invariant sql reach apue
+    if [ -f /var/db/netbsd-cs/foundation.lock ] && [ ! -f /var/db/netbsd-cs/workstation.lock ]; then
+        echo 'Foundation profile. The workstation profile adds bisection and pari.'
+    else
+        set -- "$@" bisection pari
+    fi
+    if [ -d "$base" ]; then set -- "$@" unix cwork checkpoint client; fi
+elif [ "$1" = --all ] && [ "$#" = 1 ]; then
+    set -- $ids
 fi
 for lab do
     case "$lab" in
         ''|*[!a-z]*) ;;
-        *)
-            case "$lab_ids" in
-                *" $lab "*) continue;;
-            esac
-            ;;
+        *) case "$ids" in *" $lab "*) continue;; esac;;
     esac
-    printf 'Unknown lab: %s. Run csupdate lab --list.\n' "$lab" >&2
+    echo "Unknown lab $lab. Run csupdate lab --list." >&2
     exit 2
 done
-
+umask 077
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
-
-expect() {
-    if [ "$1" != "$2" ]; then
-        printf '  Expected: %s\n  Observed: %s\n' "$1" "$2" >&2
-        return 1
-    fi
-    printf '  %s\n' "$2"
-}
-
-check_output() {
-    expected=$1
-    shift
-    observed=$("$@") && expect "$expected" "$observed"
-}
-
-run_lab() {
-    case "$1" in
-        insertion)
-            cc -std=c99 -Wall -Wextra -Werror "$root/research/algorithms/insertion.c" -o "$tmp/insertion" &&
-                check_output '1 2 3 4 5' "$tmp/insertion"
-            ;;
-        threads)
-            cc -std=c99 -Wall -Wextra -Werror -pthread "$root/research/parallel-computing/threads.c" -o "$tmp/threads" &&
-                check_output 5050 "$tmp/threads"
-            ;;
-        bisection) python3.13 "$root/research/mathematics/numerics.py";;
-        invariant) check_output unsat z3 "$root/research/formal-methods/invariant.smt2";;
-        sql) check_output 6 sqlite3 :memory: < "$root/research/languages/query.sql";;
-        pari) printf '2+2\n' | check_output 4 "$tool" -fq;;
-    esac
-}
-
-passed=0
-failed=0
-missing=0
+passed=0; failed=0; missing=0
 for lab do
     case "$lab" in
-        insertion|threads) tool=cc;;
+        insertion|paths|machine|threads|apue|unix|cwork) tool=cc;;
+        paging) tool=awk;;
+        closure) tool=lua5.4;;
+        automaton) tool=sbcl;;
         bisection) tool=python3.13;;
         invariant) tool=z3;;
-        sql) tool=sqlite3;;
-        pari) tool=$(sh "$root/libexec/cs-pari" resolve) || tool=gp;;
+        sql|reach) tool=sqlite3;;
+        pari) tool=$(/bin/sh "$root/libexec/cs-pari" resolve) || tool=gp;;
+        client) tool="$base/projects/lc/lc";;
+        checkpoint) tool="$base/projects/bin/theseus-ccm";;
+    esac
+    case "$lab" in
+        unix) [ -r "$base/books/unix2/src/Makefile" ] || tool=unix2;;
+        cwork) [ -r "$base/books/workbench/test.sh" ] || tool=workbench;;
     esac
     printf '\n%s\n' "$lab"
     if ! command -v "$tool" >/dev/null 2>&1; then
         printf '  MISSING %s\n' "$tool"
         missing=$((missing + 1))
-    elif run_lab "$lab"; then
+    elif /bin/sh "$root/libexec/cs-experiment" "$root" "$lab" "$tmp" "$tool" "$base"; then
         printf '  PASS\n'
         passed=$((passed + 1))
     else
@@ -100,7 +86,5 @@ for lab do
     fi
 done
 printf '\n%d passed, %d failed, %d missing tools\n' "$passed" "$failed" "$missing"
-if [ "$missing" -ne 0 ]; then
-    printf '%s\n' 'Run csupdate doctor to check the workstation package profile.'
-fi
+if [ "$missing" -ne 0 ]; then echo 'Run csupdate doctor and csupdate offline to check the profile.'; fi
 [ "$failed" -eq 0 ] && [ "$missing" -eq 0 ]
