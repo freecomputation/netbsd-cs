@@ -1,0 +1,58 @@
+name: UNIX NetBSD library
+on:
+  push:
+    branches: [release/netbsd-pdf-viewer]
+    paths: ['.github/workflows/shelf-books.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils weasyprint python3-bs4
+          mkdir library
+          cd library
+          gh release download unix-at-the-terminal-v2 -p unix2.tgz
+          echo '854093cb7ce0a37ab619c02596ae004d60d15eddbab3a1dd832587f57c9f0e14  unix2.tgz' | sha256sum -c -
+          tar xzf unix2.tgz
+          rm unix2.tgz
+          ls unix2
+          get() {
+            curl --max-time 100 --retry 3 -fsSL "$1" -o "$2"
+            echo "$2  $1" >>SOURCES
+          }
+          get https://www.netbsd.org/docs/guide/download/netbsd-en.pdf Guide.pdf
+          get https://www.netbsd.org/docs/internals/en/netbsd-internals.html Internals.html
+          /usr/bin/python3 - <<'PY'
+          from bs4 import BeautifulSoup
+          doc=BeautifulSoup(open('Internals.html','rb').read(),'html.parser')
+          for el in doc.select('link,script,img,iframe,object,base'): el.decompose()
+          open('print.html','w').write('<meta charset=utf-8><style>pre{white-space:pre-wrap;font-size:9pt}body{overflow-wrap:anywhere;font:11pt serif}table{font-size:8pt} a{color:navy}</style>'+str(doc.body))
+          PY
+          /usr/bin/weasyprint -q print.html Internals.pdf
+          rm print.html
+          for b in bgnet0 bgnet bgipc bgc; do
+            get "https://beej.us/guide/$b/pdf/${b}_usl_c_1.pdf" "$b.pdf"
+          done
+          for f in *.pdf unix2/UNIX.pdf; do
+            echo "$f"
+            pdfinfo "$f" | grep Pages
+            pdftotext -layout "$f" "${f%.pdf}.search"
+            grep -iE 'redistribution|creative commons|permission is' "${f%.pdf}.search" | head -5
+            sha256sum "$f" >>SHA256
+          done
+          rm *.search unix2/*.search
+          cd ..
+          tar cf library.tar library
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: library
+          path: library.tar
+          if-no-files-found: error
