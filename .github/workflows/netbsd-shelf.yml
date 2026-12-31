@@ -38,10 +38,11 @@ jobs:
           cp cache/{licenses.txt,packages.lock,advisories.txt} shelf/
           mkdir shelf/player shelf/pkgmeta
           for f in cache/All/*.tgz; do
+            file "$f"
             meta=shelf/pkgmeta/$(basename "$f" .tgz)
             mkdir "$meta"
-            tar xzf "$f" -C "$meta" --wildcards '+*'
-            tar xzf "$f" -C shelf/player --no-same-owner --exclude='+*'
+            tar xf "$f" -C "$meta" --wildcards '+*'
+            tar xf "$f" -C shelf/player --no-same-owner --exclude='+*'
           done
           find shelf/player -type f -exec chmod a-s {} +
           ls shelf/player/bin/mplayer
