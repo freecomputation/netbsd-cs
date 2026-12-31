@@ -9,20 +9,8 @@ from disk import digest
 import media
 import registry
 
-PROJECTS = {
-    'lc': ('bb1e1abf61340984f86d77f64769c9e5a4aeeac8',
-           '859dc12063d6d015bcc49a15aac225d6b7ebff5cbdc8085b0fd58f75a33dc4fa'),
-    'theseus-ccm': ('426b7d83b5bd9633a89e935267d17883fb6460d8',
-                    '528d82cad6dfb30d96284501c1f8059539dffa03b375a1518ec92a742cc0cd8a'),
-    'fcbsd': ('7aad88c16ce8227e10e1cef346ac69ab667d2b42',
-              'd3c926f669d0daaae9a936da1df895af86d19c27cd9cfbd3da24c9a8fae52f59'),
-    'wmaker': ('d0aa2cefcdd3ea72fa463213314757647cde46b3',
-               'd2add730ea748707e1bb1bb5c7d4416bec9cdff1b421526daf2d01fea27c4f24'),
-    'mt7921u': ('6bd079a9d8b140c1c8ce61263ffe531ca812231c',
-                '90a666acd194019f1ac61508db6b8e79f00df28e1e20b9460fda159c24e30e36'),
-    'codex-netbsd': ('9ed49b73e79179cbdc873d0fe10d5c4402563ca0',
-                     '48c5de0981acc05bf3928c3a61ad54b0a045b329dfc5b5f38ba4298e2d2c41a1'),
-}
+PROJECTS = {name: (revision, sha) for name, revision, sha in (s.split() for s in
+            Path(__file__).with_name('revisions.txt').read_text().splitlines())}
 BOOKS = {
     'unix2.tgz': ('unix-at-the-terminal-v2', '854093cb7ce0a37ab619c02596ae004d60d15eddbab3a1dd832587f57c9f0e14'),
     'workbench.tgz': ('c-at-work-v1', 'a533eccae07510147dd1003d25be7b9b3db3586aecd08b86ef489c82ad549008'),
