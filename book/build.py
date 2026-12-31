@@ -67,7 +67,7 @@ rect(52,682,502,3,'#f0aa6f')
 put(48,556,'UNIX','B',92,white)
 put(52,490,'at the Terminal','R',51,white)
 put(55,427,'Systems programming in C on NetBSD 11.1','R',20,'#96e6cd')
-for i,s in enumerate(["$ printf 'X\\nY' | ./count",'3 bytes, 1 newlines','$ echo $?','0']):
+for i,s in enumerate(["$ printf 'X\\nY\\n' | ./count",'4 bytes, 2 newlines','$ echo $?','0']):
     put(56,315-i*28,s,'M',14,'#f0aa6f' if i%2==0 else white)
 put(55,74,'27 EXPERIMENTS     /     3 PRACTICAL EXAMS     /     1 CAPSTONE','M',11,white)
 c.showPage()
