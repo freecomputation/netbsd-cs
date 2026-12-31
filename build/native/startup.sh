@@ -10,6 +10,9 @@ start() {
     cd /
     mount_tmpfs -m 1777 tmpfs /tmp
     mount_tmpfs -m 755 tmpfs /var
+    # The stock translations have a different message table. Use the native
+    # installer's built-in English catalog. Target sets retain all languages.
+    mount_tmpfs -m 755 tmpfs /usr/share/sysinst/catalog
     mkdir -p /var/run /var/db /var/log /var/tmp /var/cache /var/empty /var/cron /var/spool /var/backups
     chmod 1777 /var/tmp
     mount -t ptyfs ptyfs /dev/pts

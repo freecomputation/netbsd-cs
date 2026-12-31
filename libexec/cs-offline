@@ -7,15 +7,20 @@ state=/var/db/netbsd-cs
 base=/usr/local/share/netbsd-cs/offline
 fail() { echo "$*" >&2; exit 1; }
 [ -d "$base" ] || fail 'No offline catalog installed. Use the native NetBSD-CS image.'
-for d in /usr /usr/local /usr/local/share /usr/local/share/netbsd-cs "$base" "$base/All" "$base/profiles" /var /var/db "$state"; do
+for d in /usr /usr/local /usr/local/share /usr/local/share/netbsd-cs "$base" "$base/All" "$base/profiles" "$base/audit" /var /var/db "$state"; do
     trusted_dir "$d" || fail "Unsafe catalog directory $d"
 done
 cd "$base"
 trusted_file "$state/catalog.sha256" && trusted_file SHA256 || exit 1
 [ "$(cksum -q -a SHA256 SHA256)" = "$(cat "$state/catalog.sha256")" ] || fail 'Catalog digest mismatch.'
 verify() { cksum -a SHA256 -c "$1" >/dev/null || fail "Integrity check failed for $1"; }
+signed_db() {
+    for file in pkg_install.conf audit/pkg-vulnerabilities audit/pkgsrc-security.gpg; do trusted_file "$file" || exit 1; done
+    pkg_admin -C "$base/pkg_install.conf" check-pkg-vulnerabilities -s audit/pkg-vulnerabilities
+}
 case "${1:-list}" in
 list)
+    [ "$#" -le 1 ] || exit 2
     echo 'Offline profiles and the number of matching package advisories'
     for file in profiles/*.list; do
         group=${file%.list}; group=${group#profiles/}
@@ -26,9 +31,11 @@ list)
     echo 'Review with csupdate offline show NAME. The advisory snapshot is dated 2026-12-24.'
     echo 'Use csupdate books and csupdate projects for the offline collection.'
     exit 0;;
-books|projects) cat "$1/README.txt"; exit 0;;
+books|projects) [ "$#" = 1 ] || exit 2; cat "$1/README.txt"; exit 0;;
 verify)
+    [ "$#" = 1 ] || exit 2
     verify SHA256
+    signed_db
     verify packages.sha256
     echo 'All offline checksums passed.'
     exit 0;;
@@ -52,16 +59,16 @@ trap 'rm -rf "$state/lock"' EXIT
 trap 'exit 1' HUP INT TERM
 verify SHA256
 verify "profiles/$group.sha256"
-# Only a successful audit or a report identical to the reviewed snapshot is
-# eligible for installation. A failed audit command cannot be overridden.
-pkg_admin check-pkg-vulnerabilities audit/pkg-vulnerabilities
+# A failed signature check or a different report cannot be overridden.
+signed_db
 report=$state/lock/audit
 rc=0
-pkg_admin -C "$base/pkg_install.conf" audit-batch "$list" >"$report" 2>"$report.err" || rc=$?
+pkg_admin -C "$base/pkg_install.conf" audit-batch -s "$list" >"$report" 2>"$report.err" || rc=$?
 if [ -s "$report.err" ]; then cat "$report.err" >&2; exit 1; fi
 cmp -s "$report" "profiles/$group.audit" || fail 'Unexpected audit result. Review the catalog.'
 if [ -s "$report" ]; then
-    [ "$rc" = 1 ] && [ "$group" != foundation ] || exit 1
+    [ "$rc" = 1 ] || exit 1
+    case "$group" in foundation|extended|languages) exit 1;; esac
     cat "$report" >&2
     [ "${3:-}" = --accept-advisories ] || fail 'Installation stopped. Review the advisories before using --accept-advisories.'
 else

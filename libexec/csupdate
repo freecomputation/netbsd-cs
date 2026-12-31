@@ -5,22 +5,8 @@ state=/var/db/netbsd-cs
 url=https://github.com/freecomputation/netbsd-cs.git
 root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 . "$root/libexec/cs-trust"
+. "$root/libexec/cs-maintain"
 current() { IFS= read -r rev < "$state/current"; valid_rev "$rev" || exit 1; printf '%s\n' "$rev"; }
-require_root() { [ "$(id -u)" = 0 ] && [ "$(uname -s)" = NetBSD ] || { echo 'Run as root on NetBSD.' >&2; exit 1; }; }
-confirm() { printf '%s Type yes to proceed. ' "$1"; read -r reply; [ "$reply" = yes ]; }
-lock() {
-    trusted_dir "$state" || exit 1
-    mkdir "$state/lock" || { echo 'Another operation is active. Check the lock.' >&2; exit 1; }
-    trap 'rm -f "$state/lock/current" "$state/lock/previous"; rmdir "$state/lock"' EXIT
-    trap 'exit 1' HUP INT TERM
-}
-use_pkgin() {
-    repo=/usr/pkg/etc/pkgin/repositories.conf
-    trusted_file "$repo" || exit 1
-    awk 'NF && $1 !~ /^#/ {if ($1 !~ /^https:\/\//) exit 1}' "$repo" || { echo 'Use HTTPS pkgin repositories.' >&2; exit 1; }
-    pkgin update
-    pkgin "$@"
-}
 usage() {
     cat <<'EOF'
 csupdate status             Installed revision and OS
@@ -29,7 +15,7 @@ csupdate upgrade            Require an SSH signature from a trusted signer
 csupdate upgrade REV        Install an explicitly reviewed full commit ID (root)
 csupdate upgrade --signed   Verify remote main against local SSH signer policy (root)
 csupdate packages           Refresh and upgrade pkgsrc packages (root)
-csupdate audit              Refresh the security database and audit packages (root)
+csupdate audit              Fetch signed advisories over HTTPS and audit packages (root)
 csupdate security           Inspect local protections without changing the machine
 csupdate offline            List cached profiles and audit status
 csupdate offline show NAME  Review dependencies and advisories
@@ -58,7 +44,8 @@ csupdate chalk status       Show selected session and build (user)
 csupdate chalk help         Derivative design and validation guide
 csupdate launch APP         Open an application or local resource (user)
 csupdate launch images [PATH]  Open the image viewer (user)
-csupdate lab [LAB ...]      Run all or selected local experiments
+csupdate lab [LAB ...]      Run installed or selected local experiments
+csupdate lab --all          Require every tool and experiment
 csupdate lab --list         List experiment IDs
 csupdate browser dillo|lynx|firefox  Install selected browser (root)
 csupdate terminal           Launch Ledger (user) or install Bash and completion (root)
@@ -82,68 +69,16 @@ check)
     [ "$(current)" != "$remote" ] || { echo 'Current.'; exit 0; }
     printf 'Review https://github.com/freecomputation/netbsd-cs/commit/%s before upgrading.\n' "$remote"
     ;;
-upgrade)
-    [ "$#" -le 2 ] || exit 2
-    requested=${2---signed}
-    [ "$requested" = --signed ] || valid_rev "$requested" || { echo 'Supply a reviewed full commit ID or --signed.' >&2; exit 2; }
-    require_root
-    installed=$(current)
-    if [ "$requested" = --signed ]; then
-        policy=/etc/netbsd-cs/allowed_signers
-        trusted_dir /etc/netbsd-cs && trusted_file "$policy" && [ -s "$policy" ] || {
-            echo 'Configure a root-owned SSH signer policy before signed upgrades.' >&2; exit 1;
-        }
-    fi
-    umask 077
-    temp=$(mktemp -d /var/tmp/netbsd-cs.XXXXXXXX)
-    trap 'rm -rf "$temp"' EXIT
-    trap 'exit 1' HUP INT TERM
-    clean_git() {
-        env -i HOME="$temp" PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 git "$@"
-    }
-    repo_git() { clean_git -C "$temp/git" "$@"; }
-    clean_git init -q "$temp/git"
-    repo_git fetch --no-tags "$url" refs/heads/main
-    latest=$(repo_git rev-parse FETCH_HEAD)
-    valid_rev "$latest" || exit 1
-    if [ "$requested" = --signed ]; then
-        repo_git cat-file commit "$latest" | sed '/^$/q' | grep -Fxq 'gpgsig -----BEGIN SSH SIGNATURE-----' || { echo 'Expected SSH signature.' >&2; exit 1; }
-        repo_git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile="$policy" verify-commit "$latest"
-        requested=$latest
-    fi
-    [ "$(repo_git cat-file -t "$requested")" = commit ]
-    repo_git merge-base --is-ancestor "$requested" "$latest"
-    repo_git merge-base --is-ancestor "$installed" "$requested" || { echo 'Non-forward update refused. Use rollback for local revisions.' >&2; exit 1; }
-    [ "$requested" != "$installed" ] || { echo 'Already current.'; exit 0; }
-    repo_git show --no-patch --format=fuller "$requested"
-    printf 'Review https://github.com/freecomputation/netbsd-cs/commit/%s\n' "$requested"
-    repo_git diff --stat "$installed" "$requested"
-    confirm "Apply revision $requested and install any newly required packages?"
-    mkdir "$temp/source"
-    repo_git archive --format=tar "$requested" > "$temp/source.tar"
-    tar -xf "$temp/source.tar" -C "$temp/source"
-    sh "$temp/source/libexec/cs-deploy" "$temp/source" "$requested" online "$installed"
-    ;;
-packages) require_root; lock; confirm 'Upgrade installed packages using the configured repository?'; use_pkgin upgrade;;
-audit) require_root; lock; pkg_admin fetch-pkg-vulnerabilities; pkg_admin audit;;
+upgrade) shift; upgrade "$@";;
+packages) [ "$#" = 1 ] || exit 2; require_root; lock; confirm 'Upgrade installed packages using the configured repository?'; use_pkgin upgrade;;
+audit) [ "$#" = 1 ] || exit 2; audit_packages;;
 system)
     uname -r
     echo 'Back up before upgrading the base system through sysupgrade or sysinst.'
     echo 'https://www.netbsd.org/docs/guide/en/chap-upgrading.html'
     echo 'https://www.netbsd.org/support/security/'
     ;;
-rollback)
-    require_root; lock
-    trusted_file "$state/previous" || exit 1
-    IFS= read -r prev < "$state/previous"
-    valid_rev "$prev" && trusted_dir "$state/revisions/$prev" && trusted_file "$state/revisions/$prev/libexec/csupdate" || exit 1
-    old=$(current)
-    confirm "Switch project resources and commands to $prev? Packages and base OS stay installed."
-    printf '%s\n' "$old" > "$state/lock/previous"
-    printf '%s\n' "$prev" > "$state/lock/current"
-    mv -f "$state/lock/previous" "$state/previous"
-    mv -f "$state/lock/current" "$state/current"
-    ;;
+rollback) [ "$#" = 1 ] || exit 2; rollback;;
 doctor) exec sh "$root/libexec/cs-doctor" "$root";;
 desktop)
     [ "$#" -eq 2 ] || exit 2
