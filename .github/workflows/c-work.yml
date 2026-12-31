@@ -1,0 +1,37 @@
+name: UNIX C at Work
+on:
+  push:
+    branches: [books/c-at-work]
+    paths: ['.github/workflows/c-work.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          cd cwork
+          python3 extract.py
+          cp build.sh test.sh workbench/
+          tar czf projects.tgz workbench
+          rm -rf workbench
+          base=https://cdn.NetBSD.org/pub/NetBSD/NetBSD-11.1/source/sets
+          curl -fsSL --retry 3 "$base/SHA512" -o hashes
+          grep syssrc hashes
+          name=$(awk '/\(syssrc\.t/{print $2}' hashes | tr -d '()')
+          curl -fsSL --retry 3 "$base/$name" -o syssrc.tgz
+          echo "$(awk '/\(syssrc\.t/{print $4}' hashes)  syssrc.tgz" | sha512sum -c -
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d
+        with:
+          release: '11.1'
+          arch: x86_64
+          mem: '4096'
+          cpu: '3'
+          copyback: false
+          run: |
+            sh cwork/vm.sh
