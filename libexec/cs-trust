@@ -1,0 +1,8 @@
+# Source from installed commands. Check each component before using root state.
+trusted() {
+    [ ! -L "$1" ] && [ "$(stat -f %u "$1")" = 0 ] || return 1
+    case "$(stat -f %Lp "$1")" in ''|*[2367][0-7]|*[2367]) return 1;; esac
+}
+trusted_dir() { [ -d "$1" ] && trusted "$1"; }
+trusted_file() { [ -f "$1" ] && trusted "$1"; }
+valid_rev() { case "$1" in ''|*[!0-9a-f]*) return 1;; esac; [ "${#1}" -eq 40 ]; }

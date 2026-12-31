@@ -1,8 +1,20 @@
 #!/bin/sh
 # NetBSD-CS managed launcher v1
 set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/pkg/bin:/usr/pkg/sbin
 state=/var/db/netbsd-cs
+check() {
+    [ ! -L "$1" ] && [ "$(stat -f %u "$1")" = 0 ] || exit 1
+    case "$(stat -f %Lp "$1")" in ''|*[2367][0-7]|*[2367]) exit 1;; esac
+}
+for item in /var /var/db "$state" "$state/current" "$state/revisions"; do check "$item"; done
+[ -f "$state/current" ] || exit 1
 IFS= read -r rev < "$state/current"
 case "$rev" in ''|*[!0-9a-f]*) exit 1;; esac
 [ "${#rev}" -eq 40 ] || exit 1
-exec /bin/sh "$state/revisions/$rev/libexec/csupdate" "$@"
+root=$state/revisions/$rev
+for item in "$root" "$root/libexec" "$root/libexec/csupdate"; do check "$item"; done
+if [ "$(id -u)" = 0 ]; then
+    exec /usr/bin/env -i PATH="$PATH" HOME=/root TERM="${TERM:-dumb}" LC_ALL=C /bin/sh "$root/libexec/csupdate" "$@"
+fi
+exec /bin/sh "$root/libexec/csupdate" "$@"

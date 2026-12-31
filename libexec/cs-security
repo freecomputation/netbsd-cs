@@ -1,0 +1,28 @@
+#!/bin/sh
+# Read-only. Do not print hostnames, addresses, SSIDs, account or key material.
+set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/pkg/sbin:/usr/pkg/bin LC_ALL=C
+[ "$(uname -s)" = NetBSD ] || { echo 'NetBSD required.' >&2; exit 1; }
+rc=0
+review() { echo "REVIEW  $*"; rc=1; }
+expect() {
+    value=$(sysctl -n "$1" 2>/dev/null) || { review "$1 unavailable"; return; }
+    if [ "$value" = "$2" ]; then echo "OK      $1"; else review "$1 is $value, expected $2"; fi
+}
+level=$(sysctl -n kern.securelevel)
+if [ "$level" -ge 1 ]; then echo "OK      securelevel $level"; else review "securelevel $level"; fi
+for flag in security.pax.aslr.enabled security.pax.aslr.global security.pax.mprotect.enabled security.pax.mprotect.global security.curtain; do expect "$flag" 1; done
+for flag in kern.coredump.setid.dump net.inet.ip.forwarding net.inet6.ip6.forwarding; do expect "$flag" 0; done
+expect kern.entropy.needed 0
+if sockets=$(netstat -an -p tcp 2>/dev/null); then
+    count=$(printf '%s\n' "$sockets" | awk '/LISTEN/ && $4 !~ /^(127\.|::1\.)/ {n++} END {print n+0}')
+    if [ "$count" -gt 0 ]; then review "$count TCP listeners outside loopback"; else echo 'OK      no external TCP listeners observed'; fi
+else review 'TCP status unavailable'; fi
+conf=/usr/local/share/netbsd-cs/offline/pkg_install.conf
+if [ -r "$conf" ]; then
+    echo 'Checking installed packages against the 2026-12-24 snapshot. Run csupdate audit online for current advisories.'
+    pkg_admin -C "$conf" audit || review 'Check package advisories or audit errors above.'
+else
+    echo 'Offline advisory snapshot absent. Run csupdate audit as root when online.'
+fi
+exit "$rc"
