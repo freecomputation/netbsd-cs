@@ -56,7 +56,7 @@ cat snapshot.txt
 if [ "$mode" = plan ]; then
     df -h /usr /var
     echo 'Package advisory results follow'
-    pkg_admin -C "$tmp/audit.conf" audit-batch <packages.lock
+    pkg_admin -C "$tmp/audit.conf" audit-batch packages.lock
     exit
 fi
 if [ "$mode" != check ]; then
@@ -67,7 +67,7 @@ if [ "$mode" != check ]; then
     state=/var/db/apue-usb
     mkdir -p "$state"
     if [ -s "$tmp/change" ]; then
-        pkg_admin -C "$tmp/audit.conf" audit-batch <packages.lock
+        pkg_admin -C "$tmp/audit.conf" audit-batch packages.lock
         printf 'Apply the listed local packages? Type yes to proceed: '
         read -r answer
         [ "$answer" = yes ] || exit 1
