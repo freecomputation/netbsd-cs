@@ -1,7 +1,8 @@
 #!/bin/sh
 export PATH=/usr/X11R7/bin:/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin
-if [ -x /usr/pkg/bin/wmaker ]; then exec /usr/pkg/bin/wmaker; fi
-# The foundation profile has the native X sets. Keep a usable desktop while
-# the user decides which optional package advisories they can accept.
+# Keep the stock command on its own line for the Chalk session selector.
+if [ -x /usr/pkg/bin/wmaker ]; then
+    exec /usr/pkg/bin/wmaker
+fi
 /usr/X11R7/bin/xterm -geometry 90x32+20+20 -title NetBSD-CS &
 exec /usr/X11R7/bin/twm
