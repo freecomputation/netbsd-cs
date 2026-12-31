@@ -1,0 +1,55 @@
+name: UNIX C at Work press
+on:
+  push:
+    branches: [books/c-at-work]
+    paths: ['.github/workflows/c-press.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set, proof and pack the book
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-reportlab fonts-liberation poppler-utils
+          cd cwork
+          echo 'e4d5cc49262203b909a285ce66cbe34a9aa0dae5eec6cb084fcd3a00d571b81b  source' | sha256sum -c -
+          /usr/bin/python3 print.py
+          pdfinfo workbench/C-at-Work.pdf | grep -E '^Pages: +60$'
+          pdftotext workbench/C-at-Work.pdf /tmp/text
+          grep 'Watching the loader' /tmp/text
+          grep 'bell: leaving' /tmp/text
+          for f in workbench/short/*.c; do cc -Wall -Wextra -o /tmp/example "$f"; done
+          mkdir dist
+          cp workbench/C-at-Work.* dist/
+          tar czf dist/workbench.tgz workbench
+          mkdir /tmp/check
+          tar xzf dist/workbench.tgz -C /tmp/check
+          diff -r workbench /tmp/check/workbench
+          cd dist
+          sha512sum * >SHA512
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: c-book
+          path: cwork/dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: c-book
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha512sum -c SHA512
+          tag=c-at-work-v1
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title 'C at Work on NetBSD · First edition' --notes 'Download workbench.tgz for the book, text edition, source listings and tests. Extract into a fresh directory as an ordinary user. From workbench run sh build.sh and sh test.sh on NetBSD 11.1 amd64 with native X11 development sets. The final chapter requires a separate matching kernel source tree and disposable guest. NetBSD test log https://github.com/freecomputation/netbsd-cs/actions/runs/52912316198' C-at-Work.pdf C-at-Work.txt workbench.tgz SHA512
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | [.name,.size,.digest] | @tsv)'
