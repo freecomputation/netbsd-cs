@@ -6,6 +6,7 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/X11R7/bin
 unset LD_PRELOAD LD_LIBRARY_PATH
 if [ "$(id -u)" = 0 ]; then echo "Type exit to leave root. Run this as your desktop user."; exit 1; fi
 player() {
+    echo 'Player libraries have known security advisories. Only play trusted media.' >&2
     paths=$(find "$base/player/lib" -name '*.so*' | sed 's,/[^/]*$,,' | sort -u | paste -sd: -)
     export LD_LIBRARY_PATH="$base/player/lib:$paths:/usr/X11R7/lib"
     exec "$base/player/bin/mplayer" -noconfig all "$@"
@@ -26,6 +27,7 @@ if [ $# -eq 0 ]; then
   q   Quit
 
   PDF keys   Space next    b back    / search    + zoom    q close
+  Play trusted discs and files only. See a for known library issues.
   Movie      Space pause   arrows seek   f fullscreen   q close
 
 END
