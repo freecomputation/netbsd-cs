@@ -1,6 +1,6 @@
 from pathlib import Path
 import re, sys, textwrap
-root=Path('unix')
+root=Path('unix' if '--source' in sys.argv else 'unix2')
 src=root/'src'
 src.mkdir(parents=True, exist_ok=True)
 code=dict(re.findall(r'^## ([\w.]+)\n\n\x60{3}\w*\n(.*?)^\x60{3}', Path('listings.md').read_text(),re.M|re.S))
