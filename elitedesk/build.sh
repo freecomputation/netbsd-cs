@@ -133,12 +133,21 @@ iso=dist/NetBSD-CS-11.1-amd64-EliteDesk-800G1-APUE.iso
 curl -fL --retry 3 --proto '=https' https://cdn.netbsd.org/pub/NetBSD/images/11.1/NetBSD-11.1-amd64-dvd.iso -o upstream.iso
 echo '822b23155dbd52935add2e7086085adf733a0cf86dfef7a7d540f36d241c4e8d8a04bf099ba62a2f7ab2bfea795cfb458ccff4c65fa4fa68ab26e9a784d23629  upstream.iso' | sha512sum -c -
 xorriso -indev upstream.iso -report_el_torito plain
-xorriso -indev upstream.iso -outdev "$iso" -map kit /apue -boot_image any replay -commit
+# The pinned makefs DVD has hidden boot extents. Copy them verbatim.
+dd if=upstream.iso of=bios.img bs=2048 skip=532 count=1540
+dd if=upstream.iso of=efi.img bs=2048 skip=20 count=512
+xorriso -indev upstream.iso -outdev "$iso" -boot_image any discard \
+    -map kit /apue -map bios.img /apue/bios.img -map efi.img /apue/efi.img \
+    -boot_image any cat_path=/boot.catalog -boot_image any bin_path=/apue/bios.img \
+    -boot_image any emul_type=no_emulation -boot_image any load_size=2048 \
+    -boot_image any next -boot_image any efi_path=/apue/efi.img -commit
 xorriso -indev "$iso" -report_el_torito plain > catalog
 cat catalog
 grep -q BIOS catalog
 xorriso -osirrox on -indev "$iso" -extract /apue check-kit
-diff -r kit check-kit
+cmp bios.img check-kit/bios.img
+cmp efi.img check-kit/efi.img
+diff -r -x bios.img -x efi.img kit check-kit
 test "$(stat -c %s "$iso")" -lt 2147483648
 sudo apt-get install -y tesseract-ocr
 probe() {
@@ -153,7 +162,8 @@ probe() {
 probe bios
 echo 'QEMU optical boot detected via BIOS.' >>dist/README.txt
 if grep -q UEFI catalog; then
-    probe efi -bios /usr/share/OVMF/OVMF_CODE_4M.fd
+    cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+    probe efi -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd
     echo 'QEMU optical boot detected via UEFI.' >>dist/README.txt
 else
     echo 'Legacy BIOS optical boot only. No EFI entry detected.' >>dist/README.txt
