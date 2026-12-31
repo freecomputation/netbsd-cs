@@ -18,24 +18,25 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y python3-reportlab fonts-dejavu-core poppler-utils
           cd book
-          echo '2bb020ef889169f997a089cdda098433882389c805950a175213efe7d7745f59  listings.md' | sha256sum -c -
+          echo 'ecc04eeefd8328bb8ef56cb2dea7cf7e06359fbd2a7e8abb926df32467dc382f  listings.md' | sha256sum -c -
           /usr/bin/python3 build.py
-          cp read.sh README.md unix/
-          pdfinfo unix/UNIX.pdf | grep -E '^Pages: +73$'
-          pdftotext unix/UNIX.pdf /tmp/export
+          cp read.sh README.md unix2/
+          echo 'd2d4ca33dbce27773e98d9e5ed54836caa3b05a781a0479539247a30a875ec03  unix2/UNIX.txt' | sha256sum -c -
+          pdfinfo unix2/UNIX.pdf | grep -E '^Pages: +96$'
+          pdftotext unix2/UNIX.pdf /tmp/export
           grep -F 'Publishing a complete report' /tmp/export
-          test "$(find unix/src -name '*.c' | wc -l)" -eq 27
-          make -C unix/src check
-          make -C unix/src clean
+          test "$(find unix2/src -name '*.c' | wc -l)" -eq 35
+          make -C unix2/src check
+          make -C unix2/src clean
           mkdir dist
-          cp unix/UNIX.* dist/
-          tar czf dist/unix.tgz unix
+          cp unix2/UNIX.* dist/
+          tar czf dist/unix2.tgz unix2
           mkdir /tmp/verify
-          tar xzf dist/unix.tgz -C /tmp/verify
-          diff -r unix /tmp/verify/unix
+          tar xzf dist/unix2.tgz -C /tmp/verify
+          diff -r unix2 /tmp/verify/unix2
           cd dist
-          sha512sum UNIX.txt UNIX.pdf unix.tgz >SHA512
-          sha256sum unix.tgz
+          sha512sum UNIX.txt UNIX.pdf unix2.tgz >SHA512
+          sha256sum unix2.tgz
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: unix-book
@@ -54,6 +55,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha512sum -c SHA512
-          tag=unix-at-the-terminal-v1
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title 'UNIX at the Terminal · Field edition 1' --notes 'Independent NetBSD 11.1 systems programming course. Download unix.tgz for both editions, chapter selector, 27 C programs and tests. Extract as an ordinary user in a fresh directory with tar xzf unix.tgz, then cd unix and sh read.sh 1. No system installation required. The PDF and text are also available individually. NetBSD lab verification https://github.com/freecomputation/netbsd-cs/actions/runs/52905590502' UNIX.pdf UNIX.txt unix.tgz SHA512
+          tag=unix-at-the-terminal-v2
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title 'UNIX at the Terminal · Field edition 2' --notes 'Independent NetBSD 11.1 systems programming course. Download unix2.tgz for both editions, chapter selector, 35 C programs and tests. Extract as an ordinary user in a fresh directory with tar xzf unix2.tgz, then cd unix2 and sh read.sh 1. No system installation required. The PDF and text are also available individually. NetBSD lab verification https://github.com/freecomputation/netbsd-cs/actions/runs/52907163288' UNIX.pdf UNIX.txt unix2.tgz SHA512
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | [.name,.size,.digest] | @tsv)'
