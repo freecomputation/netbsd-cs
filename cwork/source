@@ -399,6 +399,7 @@ int main(void)
 #include <sys/sysctl.h>
 #include <stdio.h>
 #include <kvm.h>
+#include <limits.h>
 #include <unistd.h>
 #include <string.h>
 
