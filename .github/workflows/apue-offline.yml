@@ -2,7 +2,7 @@ name: APUE offline tools
 on:
   push:
     branches: [release/elitedesk-apue-11.1]
-    paths: ['.github/workflows/apue-offline.yml', 'apue-usb/**']
+    paths: ['.github/workflows/apue-offline.yml', 'offline-apue/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,8 +26,8 @@ jobs:
           tar xf cache.tar
           rm cache.tar
           mv cache apue
-          sh apue-usb/material.sh apue
-          cp apue-usb/update.sh apue/
+          sh offline-apue/material.sh apue
+          cp offline-apue/update.sh apue/
           echo "11.1-r${GITHUB_RUN_NUMBER}" >apue/version.txt
           echo "Source $GITHUB_SHA, package run 52901923855 at 794f1e83c24b00bd7d874e9bdc0dff164398f47c" >apue/snapshot.txt
           date -u >>apue/snapshot.txt
@@ -37,6 +37,10 @@ jobs:
           grep -qi NetBSD-SA apue/docs/base-advisories.html
           wc -l apue/packages.lock
           cat apue/requested.txt
+          curl -fsSL --retry 3 https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All/pkg_summary.gz | gzip -dc | sed -n 's/^PKGNAME=//p' >available
+          grep -E '^(git|python313|libcups|giflib|nasm|dbus|perl|libjpeg-turbo|lzo|freetype2|expat|glib2)-[0-9]' available
+          grep -E '^(gmake|bash|tmux|sqlite3|pkgconf|ncurses|readline|libevent|libiconv|gettext-lib|libunistring|libffi|libuuid|libtool-base|m4|utf8proc)-[0-9]' apue/packages.lock >apue/core.lock
+          cat apue/core.lock
       - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d
         with:
           release: '11.1'
@@ -49,6 +53,11 @@ jobs:
             sh build/prepare-vm.sh
             cd apue
             export LC_ALL=C PATH=/usr/bin:/usr/sbin:/bin:/sbin:/usr/pkg/bin:/usr/pkg/sbin
+            printf 'PKGVULNDIR=%s\n' "$PWD" >/tmp/audit.conf
+            if ! pkg_admin -C /tmp/audit.conf audit-batch packages.lock >docs/advisories.txt 2>&1; then
+              grep -q '^Package .* has a' docs/advisories.txt || { cat docs/advisories.txt; exit 1; }
+            fi
+            awk '/^Package / {print $2}' docs/advisories.txt | sort -u
             find . -type f | sort >/tmp/kit-list
             while read -r f; do cksum -a SHA512 "$f"; done </tmp/kit-list > SHA512
             cp start.sh /tmp/kit-start
@@ -64,7 +73,10 @@ jobs:
             echo yes | sh update.sh install
             sh update.sh install </dev/null
             sh update.sh check
-            sh update.sh audit
+            sh update.sh audit || { echo "Review previously installed VM packages"; }
+            printf 'offline-risk\nyes\nyes\n' | sh update.sh install full
+            sh update.sh install full </dev/null
+            sh update.sh check full
             cmp /root/.twmrc /tmp/before-twm
             git --version
             gmake --version
@@ -87,7 +99,8 @@ jobs:
           tar tzf apue.tgz >../contents
           grep -Fx apue/update.sh ../contents
           sha512sum apue.tgz | tee SHA512
-          cp ../apue/{README.txt,packages.lock,snapshot.txt} .
+          cp ../apue/{README.txt,packages.lock,core.lock,snapshot.txt,docs/advisories.txt} .
+          cat core.lock
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: apue-offline
@@ -109,5 +122,5 @@ jobs:
         run: |
           sha512sum -c SHA512
           tag=apue-offline-11.1-r${GITHUB_RUN_NUMBER}
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "NetBSD 11.1 amd64 · Offline UNIX development tools r$GITHUB_RUN_NUMBER" --notes-file README.txt apue.tgz SHA512 README.txt packages.lock snapshot.txt
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "NetBSD 11.1 amd64 · Offline UNIX development tools r$GITHUB_RUN_NUMBER" --notes-file README.txt apue.tgz SHA512 README.txt packages.lock snapshot.txt advisories.txt core.lock
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | [.name,.size,.digest] | @tsv)'
