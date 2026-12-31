@@ -1,0 +1,616 @@
+#The first program that waits
+:What happens between two lines of C?
+Put a sheet of paper over the last three lines of this program. Type what remains. Then uncover one line at a time and try to say when it will run. Save the whole program as "wait.c".
+> #include <stdio.h>
+>
+> int main(void)
+> {
+>     int n;
+>     printf("How many? ");
+>     fflush(stdout);
+>     if (scanf("%d", &n) != 1)
+>         return 1;
+>     printf("%d pairs and %d left over\n", n/2, n%2);
+>     return 0;
+> }
+> cc -Wall -Wextra -g -o pairs wait.c
+> ./pairs
+Type 7 but keep your finger off the Return key. You see a 7. Which line of the program printed it?
+Neither call to "printf" did. In an ordinary terminal session the terminal driver echoes the key and holds the line for editing. Meanwhile our program has asked for input. NetBSD can put the process to sleep until there is something to give it. The machine can run a hundred other programs while this one appears to stand still.
+Now press Return. The library converts the characters into an integer and stores it at the address we supplied. The arithmetic was the easy part. What made this a conversation was the order of events and a place to keep the answer.
+Try a letter instead. A failed conversion leaves us without an answer. The test prevents us from using an uninitialized object. Use small positive numbers here. In Chapter 4 we shall take control of conversion ourselves.
+:Two ways to supply a seven
+> printf '7\n' > seven
+> ./pairs < seven
+This time there is no echo of the seven. The shell opened a file before starting our program. The very same call of "scanf" obtained its characters from that file. What had looked like a keyboard instruction was really a request to read from a stream.
+Here is a distinction worth making on paper. Draw three short lines from a box marked "pairs". Number the lines 0, 1 and 2. Write "seven" at the end of the first and "terminal" at the other two. Run this command and change the drawing.
+> ./pairs < seven > answer
+> cat answer
+Only line 1 moved. The shell connected standard output to a new file. Our program cannot tell from the value of n which drawing you made. In the next chapter we shall use the numbers on the drawing in place of the stream names.
+A file descriptor is a small integer in the calling process. The kernel uses it to find an open object. A pointer has a different job. It identifies storage in the program. In "read(0, buf, 80)" the zero says where the bytes come from, buf says where to put them, and 80 gives the limit. Much of UNIX programming consists of keeping these three questions separate.
+Exercise 0.1. Remove the flush, print the prompt, and put a call of "sleep(4)" immediately after it. Include "<unistd.h>". Redirect output to a file and inspect the file from another terminal during the pause. Repeat with the flush restored. Which part of the delay belonged to the library?
+Exercise 0.2. Run "./pairs < /dev/null" and then "echo $?". Explain why the prompt can be present even when the status is 1.
+:Setting up a work table
+Open an xterm as yourself. Leave the root account for administration. The examples use the NetBSD 11.1 base compiler, make, manual pages and, for the two graphical programs, native X11 development files. Begin in a new directory in your home folder.
+> mkdir ~/bench
+> cd ~/bench
+> cc --version
+> man 2 read
+Type q to leave the manual. Section 1 describes commands, 2 system calls, 3 library routines, 5 file formats, 8 administration and 9 kernel interfaces. Compare "man 1 printf" with "man 3 printf". A familiar name can stand for two quite different things.
+Keep the supplied sources in a second directory. Write your own attempt in bench. When a listing continues on the next page, append it to the same file. Where a page describes a small experiment, give it its own name. Compile after each change. For example, after writing a helper without a main program you can check its syntax with
+> cc -std=gnu99 -Wall -Wextra -fsyntax-only cat.c
+> diff -u ~/workbench/cat.c cat.c
+The first command checks C without linking. The second compares two texts. A minus line belongs to the first file. A plus line belongs to yours. If the compiler prints twenty messages, begin with the first. One missing brace can make a whole page of honest C look foolish.
+At the shell, "./cat" means the file named cat in this directory. "cat" alone normally runs the system utility found through PATH. Leave the current directory out of PATH. Never replace the system utilities with our exercises.
+Keep a notebook. Each time something surprises you, record the smallest input that brings it about. Before you repair the program, write down the output you want. This turns an afternoon of guessing into a test you can repeat.
+#Copying a file
+:One character at a time
+The first useful version of cat need know nothing of names. Let the shell open the files. Put the following in "copy.c".
+@copy.c1
+> cc -Wall -Wextra -o copy copy.c
+> printf 'red\nblue\n' | ./copy
+> ./copy < copy.c > duplicate
+> cmp copy.c duplicate
+The last command ought to say nothing. Now run "./copy" by itself. A typed line appears twice, once from terminal echo and once from the copy. At the beginning of an empty line type Control-D. In the usual terminal mode this releases an empty input record. The library encounters end of file and the loop finishes. With characters still pending, Control-D can release those characters first.
+Why is c an int? The routine must be able to give us every unsigned character value and still have a distinct value for EOF. On this machine a byte of all ones would be easily confused with the indication of end if we squeezed the result into a signed char.
+The final comparison checks for trouble getting the last buffered bytes out. An input error and an orderly end both stop the loop. "ferror" tells us which happened. It is quite possible to lose the last line of a file after every call to "putchar" has appeared to succeed.
+:Count the bytes, not the calls
+For the second version open "cat.c". Begin with the transfer routine. A return of minus one identifies an input failure. Minus two identifies a failure at the common destination.
+@cat.c1
+The inner loop looks longer than the work it does. Its whole purpose is to keep a promise. Once n bytes have arrived, account for every one before reading again. In particular, a short successful write gives us useful information. Starting over from the beginning would duplicate data.
+:An interrupted afternoon
+Suppose read returns five bytes, A through E. Suppose also that our first write accepts two. On paper the next two calls look like this.
+> off      address       count     result
+>   0      buf               5          2
+>   2      buf + 2           3          3
+>   5      (finished)
+At the head of the loop, bytes below off have gone out exactly once. The next request begins at off and asks for the remaining n minus off. If the call succeeds with k positive, the increment preserves that statement. That is the proof of the loop. It also tells us why we must do something about a zero result. There would be no progress.
+The types are worth a second look. The count passed to write is unsigned. Its result is signed because it must also report failure. We have already shown that n is positive and off is smaller than n when the subtraction is made. Converting that difference to an unsigned size is therefore harmless.
+When a caught signal interrupts a call before data are transferred, the call may fail with EINTR. Only after failure is there a reason to inspect errno. A successful operation need not clear an old error. An interruption after progress can instead be reported by a positive byte count. Our two loops handle both cases.
+Make a temporary version in which the third argument of write is
+> n - off > 2 ? 2 : n - off
+It deliberately limits each request. Predict the calls for seven bytes. Add a diagnostic to standard error after each successful write to check your arithmetic. Never print this diagnostic on descriptor 1. Compare the output with the original after the experiment.
+:Giving cat some names
+Append the following to cat.c. The shell supplies the number of words and a vector of pointers to them. The program name occupies slot zero.
+@cat.c2
+> cc -std=gnu99 -Wall -Wextra -g -o cat cat.c
+:Failure has a direction
+> printf 'A' > a
+> printf 'B\n' > b
+> ./cat a missing b > result
+> echo $?
+> od -c result
+Choose a name that really is missing. The expected contents are A, B and a newline. The diagnostic belongs on the terminal. A newline has no special standing in this program. The first input ends after one byte and the second follows it without a gap.
+Why continue after a failed open? The next name may be good. Why give up after a failed write? Every name shares the same output. These are decisions about the utility we are building. The kernel could not make them for us. If the reader of a pipe disappears, the default action of SIGPIPE may terminate the writer before it can inspect a return value. See "man 2 write" and "man 7 signal".
+Do not try to copy a file over itself by redirecting into it. The shell can truncate the destination before our program makes its first call of open. Two different names may even designate the same file. Redirect to a fresh name.
+To see where C ends and the operating system begins, trace just this little program in your work directory, using disposable input.
+> ktrace -f trace ./cat a b > result
+> kdump -f trace | less
+Search for "read(" and "write(". There will be calls you did not put in the source, including work done by the dynamic loader. Locate the writes containing A and B. A trace can contain the actual data of a call. Remove this one with "rm trace" when done.
+Exercise 1.1. Add a count of bytes successfully written. Where does the increment belong if the second write fails? Print the total on standard error.
+Exercise 1.2. Treat a single dash as standard input. Try "./cat a - b". Close only descriptors you opened yourself.
+#Reading a directory
+:Names are a second problem
+Cat needed a name and returned the contents. To build ls we need a supply of names. Start with this short program in "names.c".
+> #include <dirent.h>
+> #include <stdio.h>
+>
+> int main(void)
+> {
+>     DIR *d = opendir(".");
+>     struct dirent *e;
+>     if (!d) {
+>         perror(".");
+>         return 1;
+>     }
+>     while ((e = readdir(d)) != NULL)
+>         puts(e->d_name);
+>     return closedir(d) == -1;
+> }
+> cc -o names names.c
+> ./names
+The first surprise may be the order. The directory stream gives us entries in filesystem order. Alphabetizing them would require keeping the names. The next call can reuse the storage addressed by e. Saving e repeatedly in an array is a particularly good way of getting an array of surprises. Make a copy of each name if it must last.
+Find the entries called dot and dot-dot. Each is a perfectly usable name. Our final program will omit everything whose name begins with a period. That is a display convention. The filesystem returned the names quite willingly.
+This trial program treats every null return as the ordinary end of the directory. The completed loop will take more trouble. First we need to find out what each name describes.
+:A name relative to what?
+Start "ls.c" with a routine to print one entry. The directory descriptor fixes the starting point for looking up the name.
+@ls.c1
+The name "letter" inside a directory called mail is not necessarily the letter in our current directory. Passing the descriptor of mail lets us look up the right one without changing directories or guessing how long a path might be.
+:Walking the directory once
+@ls.c2
+> cc -std=gnu99 -Wall -Wextra -o ls ls.c
+> ./ls /etc | head
+Just before each readdir we erase the old error number. On a null return, zero now means end and a new error means failure. Clearing errno just once, before the loop, would let a failed call in show impersonate a directory error.
+:What a long listing tells us
+> mkdir mail
+> printf 'Dear Ann,\n' > mail/letter
+> chmod 640 mail/letter
+> ln -s letter mail/short
+> ./ls mail
+Look for a regular file ten bytes long and a link six bytes long. The six bytes spell "letter". The link stores a path. We asked fstatat to describe the link itself. Replace AT_SYMLINK_NOFOLLOW with zero, recompile, and run the example again. Now the two rows should agree about the type and size.
+File modes are easier to read in octal because one octal digit holds three bits. In 0640 the six is four plus two, read and write for the owner. Four gives the group read permission. The last zero grants nothing to others. The mask 07777 keeps the nine ordinary permissions and three special bits. The S_IS macros examine the type separately.
+We print a size by converting to intmax_t and using the j modifier. A format string is part of the calling agreement. Passing a wide integer to a conversion that expects an int is a bug even if today's test file is small enough to hide it.
+A name can contain a newline or terminal control byte. Our deliberately plain listing substitutes a question mark outside printable ASCII. A real question mark and a substituted one look alike. Do not feed the display back into a command that changes files. Even a successful directory scan can go stale. Another process may remove a name between readdir and fstatat.
+Exercise 2.1. Add a column for the link count. Compare a symbolic link with a second hard link made by "ln mail/letter mail/other". Compare inode numbers with "/bin/ls -i mail".
+Exercise 2.2. Save names with strdup, order them with qsort and release each copy with free. Begin by sorting just three ordinary strings. See "man 3 qsort". Why does the comparison function receive pointers to pointers?
+#Asking about the machine
+:A structure filled in by someone else
+Type "uname -a". The answer includes a release number which must be obtained somehow. One possible scheme would be to run uname inside our utility and pick the answer out of the printed line. That scheme makes a poor bargain. We would be asking the system to turn known fields into a sentence so that we could take the sentence apart again.
+Try the following as "who.c".
+> #include <sys/utsname.h>
+> #include <stdio.h>
+>
+> int main(void)
+> {
+>     struct utsname u;
+>     if (uname(&u) == -1) {
+>         perror("uname");
+>         return 1;
+>     }
+>     puts(u.release);
+>     return 0;
+> }
+> cc -o who who.c
+> ./who
+> uname -r
+The compiler has reserved enough space for the entire structure. Its members include arrays for names. Passing the address allows uname to fill those arrays. We test the return before looking inside the structure. In particular we do not have to count spaces in a kernel version string.
+Look at the declaration with "less /usr/include/sys/utsname.h". Find nodename and machine. Add one at a time to the program. Imagine moving the disk to a different computer with the same processor architecture. Which answer would you expect to change automatically? Which name did the administrator choose?
+:Numbers of different sizes
+Put this version in "machine.c". Use the native compiler. These particular sysctl names belong to the system we are studying.
+@machine.c1
+> cc -std=gnu99 -Wall -Wextra -o machine machine.c
+> ./machine
+:An argument that travels both ways
+There are five arguments to sysctlbyname. Read the call aloud. Find the object called hw.physmem64. Put the old value at the address of bytes. The address of len tells where to find the capacity of that storage. No new value is offered, and its size is zero.
+Before the call, len describes what we have room for. On success it reports what we received. We expect both numbers to be eight on this machine. Passing an int where eight bytes are required is not a clever way to ask for a smaller number. The interface is copying a representation. It has no instruction to convert that representation into a different C type.
+> sysctl hw.physmem64
+> sysctl hw.ncpu
+> getconf PAGESIZE
+Compare the first number with the program. One mebibyte is 1024 times 1024 bytes. For example 8589934592 divided by 1048576 gives 8192. Integer division discards a fraction. A report of installed memory and a report of memory available for immediate allocation answer different questions.
+The call of sysconf is a third style of interface. The particular question we use can be answered with one long. We suppress the line when there is no positive answer. A utility intended to diagnose a failed installation should probably print that uncertainty explicitly.
+Exercise 3.1. Add "_SC_PAGESIZE" as another sysconf question. Compare the result with getconf. Reject a value less than one before using it as a divisor.
+Exercise 3.2. In a copy of the program change len to 1 before sysctlbyname. Leave bytes alone. Observe the return and error message. Do not print a partially filled answer. Read "man 3 sysctlbyname" or "man 3 sysctl" and find the rule for insufficient room.
+#A desk calculator
+:Where is yesterday’s answer?
+Let the calculator have one register. An equals sign replaces its contents. A plus adds to them. Each command occupies a line. Here is the conversation I want.
+> 0 > = 12
+> 12 > * 3
+> 36 > / 0
+> bad operation
+> 36 > - 5
+> 31 > q
+The most important number on this page is the second 36. A faulty command must leave the machine in a condition from which the operator can go on. Begin with a loop which does nothing but show the register and accept a replacement. Save it as "trial.c".
+> #include <stdio.h>
+>
+> int main(void)
+> {
+>     double a = 0, x;
+>     while (printf("%g > ", a), fflush(stdout),
+>            scanf("%lf", &x) == 1)
+>         a = x;
+>     return 0;
+> }
+Compile with "cc -o trial trial.c". The commas in this condition evaluate the three expressions in order and keep the last result. Type a number followed by an x. You will see an answer before the program stops. The number was accepted and the x left behind for the next conversion.
+For a desk calculator the line should stand or fall as a whole. We shall read it first and let a separate function decide whether it contains exactly one operation and one number.
+:The arithmetic routine in calc.c
+@calc.c1
+:Following the end pointer
+Imagine a line containing a plus, two spaces, 17, a space, an x and a newline. Number its characters from zero. After the operator has been taken, s points at position 1. The number converter skips leading space, accepts 17 and leaves end pointing at position 5. It has done its job correctly. The line is nevertheless bad.
+The expression "strspn(end, ...)" counts characters from the permitted set at the start of the remainder. It counts one space in our example. Looking one position beyond that space finds x. Only a terminating zero can pass the test. Replace x by a space and the count will include the newline as well.
+The second argument of strtod is an address of a pointer. To see why, consider a much smaller routine.
+> static int take(char **p)
+> {
+>     int c = **p;
+>     if (c)
+>         ++*p;
+>     return c;
+> }
+> char text[] = "ab";
+> char *next = text;
+> int first = take(&next);
+Here p names the caller's pointer, *p is that pointer, and **p is the character it selects. The increment changes next in the caller. Afterward first holds the value of a and next points at b. The three declarations at the end belong inside a function. Do not allow the little routine to wander beyond a string.
+We ask strtod for a similar service. Its ordinary return gives us a double and its second result tells us where the number ended. A return of zero alone would not distinguish a perfectly good zero from a failure. Compare end with the original starting address.
+We reject infinities, NaNs and reported range errors. On our usual NetBSD floating-point settings an overflowing calculation can produce infinity. The last check keeps it out of the register. This small floating-point calculator is unsuitable for exact accounting.
+:The command loop
+Append this to calc.c. The operator sees the old answer while deciding what to do next.
+@calc.c2
+> cc -std=gnu99 -Wall -Wextra -g -o calc calc.c
+> printf '= 7\n+ 8\n/ 0\nq\n' | ./calc
+A pipe supplies no echo of your keystrokes. The prompts will consequently run together. Look for 15 on both sides of the complaint.
+The first call to getline receives a null pointer and a capacity of zero by address. It obtains storage, updates both and returns a length including the newline when one was read. Subsequent calls can reuse or enlarge the allocation. Only the latest value of line should be freed. We compare the reported byte count with strlen to catch a zero embedded in the input before parsing arithmetic.
+:One small change with consequences
+Suppose we should like an undo command. A natural first attempt is to keep a second double named old and copy acc into it at the head of the loop. Try tracing the following before writing any C.
+> = 7
+> + 5
+> / 0
+> u
+The old register should contain 7 when we come to u. The first attempt would have overwritten it with 12. We need to remember the value before the last successful operation. A rejected change must not spoil either register.
+Add "double old = 0;" and "int have = 0;" outside the loop. Replace the final test of the line and the call of step by the following.
+> if (!strcmp(line, "u\n")) {
+>     if (have) {
+>         acc = old;
+>         have = 0;
+>     } else
+>         puts("nothing to undo");
+> } else {
+>     double before = acc;
+>     if (strlen(line) == (size_t)n &&
+>         step(&acc, line)) {
+>         old = before;
+>         have = 1;
+>     } else
+>         puts("bad operation");
+> }
+There is an important advantage to splitting conversion and arithmetic away from the prompt. We were able to change the conversation completely without making step understand the letter u.
+Exercise 4.1. Make a second u exchange the two answers again. State in advance what should happen if the first command after startup is u.
+Exercise 4.2. Type "= 0.1", then "+ 0.2". Print the register using "%.17g". Explain why changing the display precision did not change the stored result.
+#An editor with five commands
+:The shortest useful editing session
+A text editor has to remember something that changes size. We shall write a line editor for composing a new file. It accepts five single-letter commands. Here is a session. The colons come from the editor. A line after a is text, even if its only character is another a.
+> ./edit note
+> : a
+> Buy paper
+> : a
+> Buy ink
+> : p
+>   1  Buy paper
+>   2  Buy ink
+> : d
+> : w
+> cat note
+> Buy paper
+The editor appends a line, prints the document, deletes the last line, writes a new file and exits, or quits without saving with a capital Q. Use disposable text. End of input also discards the document. This first version neither reads an old document nor overwrites one. The restriction makes it possible to try the program without entrusting your only copy of a letter to it.
+Take three slips of paper. Write a sentence on each. Number three positions on the desk and put a slip at each position. To remove the middle sentence you can throw out its slip and slide the third slip to the second position. You never have to recopy the third sentence.
+In C the positions are array elements. The slips are separately allocated strings. The number of occupied positions is used. At every prompt the elements from zero through used minus one must point to live strings. That one sentence tells us when to allocate and when to free.
+:Keeping the lines alive
+Begin "edit.c" with the storage and its two simplest operations.
+@edit.c1
+An object with static storage duration starts zeroed in the absence of an explicit initializer. Thus the first append sees used equal to zero, input a null pointer and cap zero. The first successful append fills slot zero and advances used to one.
+:A good way to lose a letter
+Consider replacing the last part of insert with this one line.
+> lines[used++] = input;
+It may seem an economy. We already have the line. Why pay for it twice? Trace an append of "oak" followed by the command p. The command loop calls getline again, using the same allocation. If that allocation stays put, slot zero now points at the command p. The editor has overwritten a line before even trying to print it.
+If getline instead moves the buffer, an old pointer can become invalid. Furthermore, freeing a saved pointer could release storage that the command loop still believes it owns. Do this experiment on paper. Do not try to cure it by making the input array larger.
+A successful strdup reserves independent storage for the characters and terminating zero. There is now one allocation for the reusable input and another for each saved line. Erase decrements used first and frees the element which has just ceased to be part of the document. The value left in that slot is of no use to us. We will overwrite it before it becomes part of the document again.
+One habit makes error paths much easier to read. Find the expression that changes used. Before the increment, a failed append should leave every occupied slot alone. After the increment, all occupied slots must once again own a string. Notice that the call to strdup can fail without our having to decrement used.
+A full editor might grow the pointer array with realloc. We shall keep the fixed limit of a thousand lines. Our lines are still of variable length. This version is for ordinary text with no embedded zero bytes. A line consisting of one newline is a line, not an empty document.
+Exercise 5.1. When insert reports "full", will the next line be read as a command or as text? What should an interactive editor do to make this clear?
+:Writing only a new file
+Append the two routines below. The x in the open mode requests exclusive creation. On this system an existing path causes the open to fail.
+@edit.c2
+Printall includes line numbers for our convenience. Save leaves them out. They describe the current arrangement, not the sentences. A failed close may be the first indication of a write error. An incomplete file may already exist. Save reports failure and leaves the in-memory document alone. Do not delete an unfamiliar file just to make the next attempt succeed.
+:Putting the commands together
+@edit.c3
+> cc -std=gnu99 -Wall -Wextra -g -o edit edit.c
+:Changing the middle of a document
+Try the opening session twice. The second w should fail because note now exists. Print the document to check that it survived the failure. For this test type Q to discard the second draft. Check the first one with cat.
+Here is a useful addition. Given a line number starting at one, remove just that line. Study the order of operations before adding the routine above main.
+> static void remove_line(size_t number)
+> {
+>     if (!number || number > used)
+>         return;
+>     size_t i = number - 1;
+>     free(lines[i]);
+>     while (i + 1 < used) {
+>         lines[i] = lines[i+1];
+>         ++i;
+>     }
+>     --used;
+> }
+To try it without a number parser, add an "else if" for the command "m\n" just before the branch for Q. Have it call "remove_line(2)". Enter oak, elm and ash. Print. Enter m. Print again. Save to a fresh file and inspect it with cat.
+At the end of the shift there may be two copies of the last pointer in the array. Only one belongs to the occupied part. Freeing the other would destroy a sentence still in the document. This example is why we began by agreeing on the exact meaning of used.
+Exercise 5.2. Replace the shifting loop with memmove. The third argument is a count of bytes. How many pointers move when line 2 of a five-line document is removed?
+Exercise 5.3. Add a command that writes to a different new filename after a failed save. Keep the filename in storage independent of the next command. Try a name containing spaces.
+#A shell of our own
+:What becomes of the calling program?
+Put the following in "replace.c".
+> #include <unistd.h>
+> #include <stdio.h>
+>
+> int main(void)
+> {
+>     puts("before");
+>     fflush(stdout);
+>     execl("/bin/echo", "echo", "inside",
+>           (char *)NULL);
+>     perror("execl");
+>     return 1;
+> }
+> cc -o replace replace.c
+> ./replace
+The words before and inside appear. What happened to the last two statements? A successful exec replaces the program being run. The old instructions, its automatic variables and the saved address to which an ordinary function would return are no longer the program of this process. The process ID survives. Many open descriptors can survive as well.
+Change the path to a nonexistent one. Now the last two statements are quite easy to reach. In a shell the user is going to type a great many names that do not exist. We would like a failure to cost us one command and a success to leave a shell waiting for the next one.
+The trick is to make another process first. One process will stay behind to read the next command. The other will be free to become echo. Before we arrange that, we need to settle what to do with the characters the user types.
+:Where one word ends
+Begin "shell.c" with this restricted word splitter.
+@shell.c1
+If the line contains "ls -l mail" followed by a newline, the routine constructs four entries. The first three point into the writable line. The fourth is a null pointer. A null pointer at the end of a vector and a zero byte at the end of a string have different sizes and jobs.
+Strtok replaces separators with terminating zeros where needed. Its first call takes the string. Later calls with NULL continue a scan whose position the library remembers. Two nested scans would interfere. For this one scan there is no need to allocate each word separately. The line will remain valid until the command has finished.
+We require room for the last null pointer. An array of 32 pointers can therefore carry 31 words. If there is another word we abandon the entire command. Silently dropping the last word might change which file a command acts on.
+:Two returns from fork
+Append the routine which starts one command. The parent waits for the child it just made.
+@shell.c2
+At the statement after fork there can be two processes with two different values of child. The child sees zero. The parent sees a positive number identifying the child. Minus one means the original process is alone and the request failed.
+The p in execvp asks for a path search when the command contains no slash. The v means that the arguments are already in a vector. If execvp returns at all, we are still in the child. Calling _exit there prevents it from becoming a second copy of our shell loop or flushing an inherited output buffer.
+:What the parent learns
+Suppose the shell has PID 410 and the child is assigned 933. Just after fork they are both executing our code. In process 410 the value of child is 933. In process 933 it is zero. Either process may get to its next instruction first. It is a mistake to explain correct behavior by assuming the child runs first.
+The parent can enter waitpid before the child calls exec. It will wait. If the child finishes before the parent gets there, the kernel retains the termination information for collection. A finished child waiting for this collection is called a zombie. Waiting once for each child is part of the work of a shell.
+Status is an encoded report. A process killed by a signal did not return an exit value in the ordinary way. Ask WIFEXITED before WEXITSTATUS and WIFSIGNALED before WTERMSIG. Try the following after assembling the complete shell.
+> /usr/bin/false
+> no_such_program_here
+> sleep 30
+Press Control-C during sleep. Our shell ignores the interrupt. The child restores the default action before exec because an ignored signal disposition can survive the replacement. Both processes normally belong to the foreground process group of the terminal. The terminal can deliver the interrupt to that group.
+This is a deliberately small foreground shell. There is a short interval before the child restores the default. There is no job control, no arrangement of separate process groups and no facility for bringing a stopped job back to the foreground. Avoid Control-Z here. Try these experiments in an expendable terminal, as yourself.
+Exercise 6.1. Print the child's PID in the parent immediately before waitpid. While sleep is running, find that PID in another terminal with "ps -ax". Compare it with the number printed by the shell.
+:The two built-in commands
+@shell.c3
+> cc -std=gnu99 -Wall -Wextra -g -o shell shell.c
+> ./shell
+Try pwd, then "cd /tmp", then pwd again. Type exit and ask the original shell for its directory. A change in our shell affected later children without changing the directory of its parent.
+:Why cd is different
+Suppose we wrote a separate program that did nothing but call chdir and exit. The shell would fork. Its child would inherit a reference to the current directory. The child would change its own reference and promptly throw it away when it terminated. The parent would still be where it started. A successful cd has to change the process which will interpret the following line.
+Here is a second experiment. Type this into small, our shell.
+> echo tea > cup
+The greater-than sign and cup appear on the terminal. Our splitter knows nothing about redirection. The echo program received three words to print. Repeat the command in your usual shell in a directory where cup does not exist. Look inside cup. This is the best reason I know to build a small shell. It makes an invisible piece of work conspicuous.
+To see how redirection is done, make a copy called "capture.c". Add "<fcntl.h>" and insert the following in the child just before execvp.
+> int fd = open("capture.out",
+>               O_WRONLY | O_CREAT | O_EXCL, 0600);
+> if (fd < 0 || dup2(fd, 1) < 0) {
+>     perror("capture.out");
+>     _exit(126);
+> }
+> if (fd != 1)
+>     close(fd);
+Compile the copy and enter "echo tea" followed by exit. Inspect capture.out from your ordinary shell. The shell prompt stayed on the terminal. Descriptor 1 was replaced only in the child. The exclusive open prevents a second command from overwriting the experiment.
+Exercise 6.2. Recognize a final pair of words consisting of a greater-than sign and a filename. Save the name and put a null pointer where the sign was. Reject an empty command. Keep redirection out of the parent. Try a bad name and check that a new prompt appears.
+:Connecting two programs
+A pipe supplies two new descriptors. Bytes written at the second can be read at the first. Let two children inherit both descriptors. In the first child replace standard output with the writing end. In the second replace standard input with the reading end. Each process must then close the original descriptors it no longer needs.
+Try this independent experiment as "pipe.c" with descriptors 0, 1 and 2 already open, as they normally are in xterm.
+> #include <unistd.h>
+> #include <sys/wait.h>
+> #include <stdio.h>
+>
+> int main(void)
+> {
+>     int p[2];
+>     if (pipe(p) < 0)
+>         return 1;
+>     pid_t child = fork();
+>     if (child < 0)
+>         return 1;
+>     if (!child) {
+>         close(p[1]);
+>         if (dup2(p[0], 0) < 0)
+>             _exit(1);
+>         close(p[0]);
+>         execl("/usr/bin/wc", "wc", "-c", (char *)0);
+>         _exit(1);
+>     }
+>     close(p[0]);
+>     int ok = write(p[1], "tea\n", 4) == 4;
+>     close(p[1]);
+>     int status;
+>     return !ok || waitpid(child, &status, 0) < 0
+>         || !WIFEXITED(status) || WEXITSTATUS(status);
+> }
+Expect a count of four. If the parent waits before closing its writing end, wc may wait for more input forever. For a full pipeline, start both children before waiting. A pipe can fill while the writer is running.
+#Watching processes
+:Who is doing the waiting?
+Run "sleep 60" in a second xterm. In the first, try
+> ps -ax -o pid,ppid,comm | less
+Find sleep. Write down both numbers. Now find the row whose first number is sleep's second number. You have followed a parent link. In a typical interactive session the parent is the shell you used to start sleep.
+The process list is a peculiar file cabinet. While you are examining a card, the subject of the card can disappear. Even the act of running ps adds a process. We want a monitor which periodically asks for another picture, not a permanent table of facts.
+NetBSD provides a library called libkvm. Its name suggests kernel virtual memory, but it also has an interface for obtaining selected information from a running system without opening kernel memory devices. We shall ask for that restricted interface with KVM_NO_FILES and run the program as an ordinary user.
+The result of kvm_getproc2 is an array of records. The function returns the address of the first record and writes the count through another argument. That pattern should be familiar from the calculator. It lets one C return value bring back two related facts. What is different here is ownership. The library manages the array. Print what you need while it is valid.
+Read "man 3 kvm_getproc2" and "man 3 kvm_openfiles". Pay attention to the lifetime of the result and the size required for an error string. Copying a sample from another BSD system can give you the wrong structure even when the function names look invitingly familiar.
+:Taking one sample in watch.c
+@watch.c1
+:Reading the sample
+The second argument to kvm_getproc2 requests all process records available through that selection. The next argument is unused for this query. A more selective request can supply a process ID there. The fourth argument, sizeof *p, says how large a record our program was built to receive. Nothing is fetched through p to calculate this size.
+The number printed above the headings is the reported count. We print at most eighteen rows because a small terminal can show them without scrolling. There is no promise that the newest process or the busiest process is on this first screen. To locate a particular process, remove the second loop bound in a copy and redirect a single sample into a file.
+The expression "p[i].p_pid" selects record i and then its PID field. We print p_comm rather than the whole argument list. The loop has two bounds. It stops upon finding a zero or reaching the size of the array. A process name is data from outside our program. We replace control characters because the next paragraph demonstrates how much authority a terminal gives to some bytes.
+On a terminal the two escape sequences move the cursor home and clear the display. The octal constant 033 denotes Escape. Try this once in an otherwise empty xterm.
+> printf '\033[H\033[2Jhello\n'
+The terminal emulator recognizes instructions among the output bytes. There is no system call named clear-the-screen in the program. The isatty test keeps those instructions out of a file or pipe. For a more portable display program consult "man 3 curses".
+Exercise 7.1. Include only records whose parent is a number you select. For a first trial use a constant copied from ps. Start a sleep under that parent while the monitor is running. Does the sample count still mean the number of displayed rows?
+:Repeating the observation
+Append the second part of watch.c. The final link step needs libkvm. Put the library after the source that refers to it.
+@watch.c2
+> cc -std=gnu99 -Wall -Wextra -o watch watch.c -lkvm
+> ./watch -1
+> ./watch
+Control-C ends the repeating version. In the single-sample version we explicitly close the library handle. The repeating version normally dies from the signal and the system reclaims its process resources. No handler is required to write a final result.
+A two-second sleep gives us a delay between samples. The total period includes time to collect and print the records. A process that begins and ends between samples will never be seen. To catch such a process, watching its parent create and wait for it can be more useful than sampling faster.
+Exercise 7.2. Make the heading give the time of the sample. Consult "man 3 time" and "man 3 localtime". Save two samples in your own storage. Why might comparing just PID values across a long interval lead you to join two unrelated records?
+#Drawing in a window
+:Who owns the pixels?
+Our process monitor acquired its display by inheriting a terminal. Now we should like a window of our own. Run these commands in an xterm on the existing desktop.
+> echo "$DISPLAY"
+> xwininfo
+The cursor changes. Click the xterm. Find the window ID, width and height in the answer. The number is a name understood by the X server. The server keeps track of windows and distributes events to clients. Both xwininfo and the terminal are clients. Our next C program will be another one.
+We shall give the window a single spot of ink. Click at a place and the spot moves there. Cover it with another window and uncover it. Resize the window. The program ought to be able to put the spot back after the server asks for a fresh picture.
+Here is the entire document we have to remember.
+> int x = 80, y = 80;
+If we kept a copy of every pixel, changing the size of the window would give us a storage problem immediately. With just the coordinates we can make another picture at any time. A drawing program with a thousand marks could keep a thousand pairs. The situation ought to remind you of the line editor.
+Read the next page through before typing. The order in which we ask for events and display the window matters. An event that occurs before we have expressed an interest may never be sent to us.
+:Making the window
+Begin "dot.c" with the following. To see just this much at work, add the temporary ending below.
+@dot.c1
+>     XNextEvent(d, &e);
+>     XCloseDisplay(d);
+>     return 0;
+> }
+This experiment waits for one event. A newly exposed window is itself a possible source of that first event. You may see only a flash. The window was a resource associated with the connection and was destroyed when the connection closed. Use the compile command on the following page.
+:Listening for the next event
+Remove the temporary ending. Complete main with this loop.
+@dot.c2
+> cc -std=gnu99 -Wall -Wextra -I/usr/X11R7/include \
+>    -L/usr/X11R7/lib -Wl,-rpath,/usr/X11R7/lib \
+>    -o dot dot.c -lX11
+> ./dot
+Under twm you may have to place the outline of the new window. Click inside, then type q with keyboard focus there. The include option names the header directory. The capital L names a directory for the linker. The rpath supplies a search directory when the program starts. The final option names the X11 library.
+:One click, two events
+XOpenDisplay uses DISPLAY when given a null pointer. An empty or wrong setting, or lack of permission to connect, can give us a null result. Use the same ordinary account and xterm in which xwininfo worked. Do not turn off display access control.
+XCreateSimpleWindow returns an ID. Creation and mapping are separate requests. Before we ask to make the window visible we select three kinds of events with a bitwise OR. We also tell the window manager how it may ask us to close, using an interned name called an atom.
+XNextEvent gives us a union. Examine its type before selecting the corresponding member. On a button press the coordinates are relative to our window. The origin is at the upper left. Increasing y moves down. We store the new center and clear the window with a request for exposure events. The width and height of zero here mean clear through the remaining width and height.
+On the last exposure in a batch we redraw the whole picture. XFillArc wants a bounding rectangle rather than a center. For a radius of nine the upper left lies nine pixels to the left and above the click. Angles are expressed in sixty-fourths of a degree. A full circle therefore occupies 360 times 64 units. A click near an edge leaves part of the circle outside the window. The server clips it.
+Why not draw immediately in the button handler? We could. But we would need the very same drawing instructions when the old contents were lost. By going through the exposure handler we keep a single description of the picture.
+Exercise 8.1. Make button 1 move the dot and button 3 return it to the starting point. Examine "e.xbutton.button". Try to restore the picture by resizing.
+Exercise 8.2. Keep the last ten points. When a new click arrives at capacity, drop the oldest. Borrow the shifting loop from the editor. Redraw every retained point on the last exposure.
+#A small window manager
+:An experiment inside another display
+In the last chapter we asked X to map a window. Under twm an outline may have appeared first, waiting for you to place it. Our program contained no such instructions. Another client was entitled to intercept our request. We shall take that client's place on a separate display.
+Do not stop twm or change your login files. Check that you have Xnest or Xvfb and xwininfo in /usr/X11R7/bin. We use display number 77 only for a new private server that we start and own. If that number is already in use, stop here. The test in our source guards against typing the usual display by accident. It cannot prove that you own another display.
+On a desktop with Xnest, run the following in your ordinary xterm. Keep this shell open. Do not export DISPLAY.
+> Xnest :77 -geometry 800x600 -nolisten tcp &
+> server=$!
+> sleep 2
+> kill -0 "$server" && DISPLAY=:77 xwininfo -root
+The ampersand lets the shell continue. Dollar-exclamation gives the PID of the background command. A successful check and a new empty nested window are the starting conditions. If the server exits or the connection fails, do not continue. Xvfb can be used in its place for a test with no visible window.
+> Xvfb :77 -screen 0 800x600x24 -nolisten tcp &
+Use one server only. For the latter choice save its PID immediately and repeat the same checks. You can observe the resulting geometry with xwininfo even though there is no physical screen for this display.
+:Finding the windows
+Start "tile.c". A screen has a root window. In our simple manager the ordinary application windows are its immediate children. We query the server for that list whenever the layout might have changed.
+@tile.c1
+The query returns an allocated vector of IDs. Reuse the beginning of the vector to hold the selected IDs. At the beginning of iteration i we have accepted at most i entries. Writing the next accepted one cannot overwrite an unexamined entry.
+An input-only window has no picture. An unmapped one wants to stay out of sight. A window marked override_redirect asks to be left alone, as a pop-up menu commonly does. Our test leaves these out. It also copes with an ID disappearing while we inquire about it.
+:Giving each window a share
+Continue arrange. The dimensions are small in this fixed experiment. For a manager handling arbitrary numbers of clients we would use wider intermediate arithmetic and impose a useful minimum width.
+@tile.c2
+Divide 800 by 3 on paper. Three widths of 266 leave two pixels unclaimed. Instead compute the boundaries 0, 266, 533 and 800. Adjacent columns now share a boundary and their widths add up exactly. For a count of zero the body of the loop is skipped, so no division is attempted.
+BadWindow may mean the owner closed a window after we got its ID. Our experimental handler tolerates that race. It reports other errors, including BadAccess when another manager already holds the redirect selection.
+:Permission and policy
+@tile.c3
+The redirect selection lets us receive requests. The notify selection lets us find out what actually happened. XSync forces a round trip so that a refusal of our exclusive selection is noticed before we rearrange anything. This program gives all ordinary windows equal standing and provides no decorations or keyboard shortcuts.
+:Watching a request become a fact
+> cc -std=gnu99 -Wall -Wextra -I/usr/X11R7/include \
+>    -L/usr/X11R7/lib -Wl,-rpath,/usr/X11R7/lib \
+>    -o tile tile.c -lX11
+> DISPLAY=:77 ./tile &
+> manager=$!
+> sleep 1
+> DISPLAY=:77 ./dot &
+> one=$!
+> DISPLAY=:77 ./dot &
+> two=$!
+> sleep 2
+> DISPLAY=:77 xwininfo -root -tree
+Expect two Ink windows, each 400 by 600. A client asks to map. The server sends MapRequest to our manager. We approve the request with XMapWindow. When the map takes effect, MapNotify tells us to compute a new layout. We deliberately ignore the requested geometry of managed clients. Our own ConfigureNotify events do not trigger another arrangement. Otherwise the manager could spend its time responding to its own work.
+> kill "$one"
+> sleep 1
+> DISPLAY=:77 xwininfo -root -tree
+The survivor should now occupy 800 by 600. With a nested display the outer twm still manages one window, the server's window. Inside it our process determines where Ink goes. These two policies coexist because they govern different roots.
+> kill "$two" "$manager" "$server"
+Run the cleanup in the same shell, only for the still-running jobs you started. Check with jobs first. These commands are for the experiment above. A general manager would need to consider focus, client hints, transient dialogs, stacking, synthetic configuration replies and orderly shutdown. Use this one only with our test clients.
+Exercise 9.1. Exchange horizontal and vertical roles. Predict the coordinates of three windows on an 800 by 600 screen. Verify them. Then restore the original and change the width to 801 to see how it disposes of a spare pixel.
+#A visit to the kernel
+:An unusually short program
+Our last program has no main, no standard input, no address space of its own and no business running on a machine with work you care about. It will announce when it arrives and again when it leaves. That is enough to observe how NetBSD calls code we supply.
+A user process asks the kernel to do something through a defined interface. If the program tries to fetch a byte through a wild pointer, the kernel can usually terminate the offending process. A module runs as part of the kernel. A similar error there may stop the whole machine or corrupt data. A successful compilation tells us very little about that risk.
+For this chapter use a fresh, disposable NetBSD 11.1 amd64 virtual machine. Start with a clean snapshot, no important files, no writable host shares and no physical disks passed through. Read the chapter without loading anything if you do not have such a guest. You do not need to change the security settings of your EliteDesk.
+The practical problem is that a kernel is built with particular declarations, options and machine-dependent conventions. We need matching sources and build rules. Use the release kernel and matching source set in the guest. If you have rebuilt or updated that kernel, a release number by itself does not establish a match.
+The example is called bell. It does not operate a loudspeaker. Its entire observable effect is two lines in the kernel message buffer. We shall use the log because the kernel cannot assume we are sitting at any particular terminal when it calls our routine.
+:The source tree
+In the guest check the available tools and the kernel you are actually running. You need the compiler set, system headers and NetBSD make. The makefiles in /usr/share/mk do much of the work.
+> uname -srm
+> sysctl kern.version
+> sysctl kern.securelevel
+> ls /usr/share/mk/bsd.kmodule.mk
+> ls /usr/src/sys/sys/module.h
+The last command will fail if kernel sources are absent. For a stock 11.1 guest take syssrc.tgz from the NetBSD-11.1/source/sets directory of the NetBSD distribution. See the source note at the back. Transfer it to the guest along with the project sources. Compare its SHA512 digest with the authenticated release manifest before extracting.
+> cksum -a SHA512 -q syssrc.tgz
+> tar tzf syssrc.tgz | head
+If this fresh guest has no existing source tree and the entries begin with usr/src or ./usr/src, a guest administrator can unpack the verified archive from the directory containing it with
+> tar xzf syssrc.tgz -C /
+The slash is important. That command writes a source tree under the guest's system directories. It belongs only in the empty test guest. Do not extract over local development work. Verify the header again. Return to the ordinary account and enter the "bell" subdirectory of the example collection.
+A source tree contains more than declarations of functions. Among other things the compiler will need machine-specific types and the build system will make links for include directories. Keep this experiment in its own writable directory. A read-only USB stick makes a poor build directory even when it is an excellent means of delivery.
+:The two calls in bell.c
+@bell/bell.c1
+The MODULE declaration gives the loader a class, a name and a list of required modules, empty in this instance. By convention the command routine for the name bell is bell_modcmd. Its address is connected to the framework by the macro. There is no loop waiting for input. The kernel calls us with a command.
+Init succeeds by returning zero. So does fini. In the default case we return an error number directly. In user code a library call often returns minus one and sets errno. The command routine has a different calling agreement. Do not set a user process's errno here.
+:Building a relocatable object
+Save the following three lines as "Makefile" alongside bell.c. Use NetBSD make.
+@bell/Makefile1
+> make S=/usr/src/sys
+> ls -l bell.kmod
+> file bell.kmod
+> nm bell.kmod | grep printf
+KMOD supplies the name. SRCS names the translation unit. The include line supplies the rules for compiling and linking a kernel module. Watch the compiler commands printed by make. Compare them with the command for the calculator. An ordinary link would arrange to start a user program. Here the result has references which the kernel loader will have to resolve.
+An undefined reference to printf in a relocatable module need not be a mistake. We have included the kernel declaration from sys/systm.h. The loader must find a matching exported kernel symbol. Pulling in the user C library to satisfy that name would misunderstand the environment completely.
+The initializer acquires no persistent resources. If it registered a service or allocated memory, fini would have to arrange that nobody could still use the service before releasing its storage. In particular, leaving behind a callback into unloaded code would make the next event dangerous. The two branches belong together even if most of the design work seems to be in the first.
+Read "man 7 module", "man 8 modload" and "man 8 modunload". Before loading, inspect the source and build it yourself in the guest. A module supplied as an unexplained binary is an especially poor exercise. No prebuilt module is needed for this book.
+:Watching the loader
+Use the administrator account only in the disposable guest. Change into the directory containing the object you just built. Check modstat for an existing module named bell. If one is present, stop. Run the following commands one at a time. If loading fails, stop before attempting to unload anything.
+> modload ./bell.kmod
+> modstat | grep bell
+> modunload bell
+> dmesg | grep 'bell:'
+The first command uses a path to the object. The third uses the registered name. Here is the relevant part of the actual guest log from the test of this chapter.
+> [   117.810743] bell: arrived
+> [   117.820749] bell: leaving
+Those numbers measure time on the test guest. Your interval will probably be longer. The loader called the initializer before the first command returned. Later it called the finalizer while the code was still available. Both strings outlived the module because the message buffer belongs to the kernel.
+The test guest reported a securelevel of minus one. Another guest may refuse loading. A refusal is a valid outcome. Keep existing protections in place. Do not force-load an incompatible object. Record the message, inspect dmesg and compare the running kernel and the source release. The compilation, symbol inspection and recorded run still give you a complete example to study.
+Exercise 10.1. In the guest only, change the two messages so that they include your initials. Rebuild from clean sources. Predict which output from the four commands will change. Remember that old messages may still be present.
+Exercise 10.2. On paper design an initializer which must acquire A and then B. What must it do if A succeeds and B fails? In what order should fini normally release the two objects after a successful initialization?
+#Notes at the work table
+:Finding a bug with a pencil
+Here are some ways to check your work. A useful answer to an exercise should explain a particular line of C. A program that happens to give the right output once may leave the important question unsettled.
+For 0.1 the prompt contains no newline. With output redirected, the library ordinarily keeps it until a flush, a full buffer or an orderly exit. The call of sleep cannot flush a stream by itself. For 0.2 we have already made the prompt visible when the conversion discovers there is no number. A return of 1 from main accounts for the shell's status.
+For 1.1, add k just after a positive write, before the loop increment. A count of n added after read would include bytes we have not managed to send. For 1.2 use strcmp to recognize the single dash. Choose descriptor zero for that operand. Remember the decision in a separate variable. A file opened by our own code can itself acquire descriptor zero if standard input was closed before the program began.
+For 2.1, the second hard link gives the same inode another name in the same filesystem. A symbolic link has an inode of its own. For 2.2, if the array elements have type pointer to char, qsort passes the addresses of those elements. Try this comparison with an array of char pointers.
+> static int order(const void *left, const void *right)
+> {
+>     char *const *a = left;
+>     char *const *b = right;
+>     return strcmp(*a, *b);
+> }
+Include string.h. Use stdlib.h for qsort. Call it with the first element's address, the number of elements, sizeof of one element and order. Empty directories and allocation failures make good tests of any scheme for keeping the names.
+:Finding a bug with the debugger
+Compile the calculator in bench with a small change to the build command. Disable optimization to make source-level stepping easier. Use this session when gdb is installed.
+> cc -std=gnu99 -g -O0 -o calc calc.c
+> gdb ./calc
+> break step
+> run
+> = 12
+> print *acc
+> print s
+> next
+> list
+> finish
+> continue
+> / 0
+> print *acc
+> finish
+> print acc
+> continue
+> q
+> quit
+The lines beginning with equals, slash and q are input to the calculator while it is running. The other lines after gdb are debugger commands. Each break stops at the function entry. At the second break the object reached through acc contains 12. Finish runs until the selected call returns. Now the name acc belongs to main again and denotes a double rather than a pointer. That is why the second inspection at the caller does not use an asterisk.
+For 3.1 a page count obtained by integer division omits any fractional page. For 4.1 the repeatable undo is a swap. Save acc temporarily, assign old to acc and assign the temporary to old. Leave have set. For 4.2 tenths have recurring binary expansions. Printing more digits exposes the approximation already in the register.
+For 5.1 the next line is a command because the full branch returns before calling getline. For 5.2 removing the second of five lines moves three pointers. With i the zero-based position, move "(used-i-1) * sizeof lines[0]" bytes. Memmove permits overlapping regions. Do not move the character strings themselves.
+:From a row of processes to a row of windows
+For 6.1, use getpid in the parent if you want its own identity and the positive result of fork if you want the child's. The child may already have called exec by the time you inspect it. Its PID is still the one the parent received.
+For 6.2, after checking that there are at least three words and that the penultimate one is the sign, the essential two statements are
+> char *path = v[n-1];
+> v[n-2] = NULL;
+Path continues to point inside the input line. The vector now ends before the sign. The parent must leave the input alone until the fork has taken place. After fork the child has its own view of that memory.
+For 7.1 a filter in the printing loop leaves count unchanged. Keep a separate count of displayed records and apply the screen limit to that count. For 7.2 process identifiers can be reused. Pairing a PID with the process start time gives better evidence of identity than a PID by itself.
+For 8.2 an array of structures with two int members keeps coordinates together. For 9.1 use the screen height in the boundary calculation. Three rows on a screen 600 pixels high start at y values of 0, 200 and 400. The widths are all 800. In the original horizontal version two clients on a screen 801 pixels wide get widths 400 and 401.
+For 10.2 unwind the work which succeeded. A failure obtaining B leaves A to be released before the initializer returns its error. On ordinary shutdown release B first if it depends on A. With a real service, stop new requests and account for old ones before taking either object away.
+Try a last project without a listing. Give the dot program ten rectangles instead of one dot. Each time you click a rectangle, make a child to run a utility you wrote. First decide how you will collect a child without making the window freeze. You have met both halves of that problem already.
+:Using the supplied edition
+The small archive contains the book, plain text, the assembled listings and two shell files. Extract it in a new directory as an ordinary user. With the USB already mounted on /mnt, these commands keep the sources and your own work separate.
+> cd "$HOME"
+> tar xzf /mnt/workbench.tgz
+> cd workbench
+> sh build.sh
+> sh test.sh
+The build compiles the ordinary programs, including both X clients. It leaves the module alone. The tests run terminal examples in temporary storage. Expect a missing-file diagnostic and refusal to overwrite an existing file. Both are deliberate. Look for "Terminal tests passed". The X experiments are in Chapters 8 and 9. Neither shell file replaces a system program or changes the desktop.
+For the examples the principal references are the manual pages installed with NetBSD. The library routines for X are described in the Xlib manual pages, including XNextEvent, XSelectInput, XQueryTree and XMoveResizeWindow. Read the declarations in the local headers beside the descriptions. For kernel development, consult sys/sys/module.h and the examples under sys/modules in the matching source tree.
+The separate NetBSD release source archive for Chapter 10 is available from the following directory. The two indented URL lines join without a space.
+> https://cdn.NetBSD.org/pub/NetBSD/
+> NetBSD-11.1/source/sets/
+The files are syssrc.tgz and SHA512. Here is the SHA512 value checked for the source archive used in the guest test, continued on a second line.
+> 11ae0c68cd662659d10abd6dd110cbc77bdc073ab03d878e931b3b7fe85ad088
+> 2bd51ec677fc0410a386cd14e45997e94b029e0ec2429d539d4707e6de332454
+Keep the source release and architecture with your lab notes. A test result without the system on which it was obtained is only half a result.
