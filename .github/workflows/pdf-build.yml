@@ -19,7 +19,7 @@ jobs:
         run: |
           mkdir pdf
           gh release download unix-at-the-terminal-v2 -p UNIX.pdf -D pdf
-          echo 'd6557a8cc3307723b2043c5ae0b61b5f7b3f42a9d91eec199315f19fd3146489  pdf/UNIX.pdf' | sha256sum -c -
+          echo '645c4e80abdb96dc50a7513a875e397286500ff262926f3b7e854f5989fe7492  pdf/UNIX.pdf' | sha256sum -c -
           file=mupdf-1.28.5-source.tar.gz
           curl -fLsS --retry 2 "https://casper.mupdf.com/downloads/archive/$file" -o "$file" || curl -fLsS --retry 2 "https://cdn.NetBSD.org/pub/pkgsrc/distfiles/LOCAL_PORTS/$file" -o "$file"
           echo "a23e03cec246bb15aae904db210268d4f1a88799ae321c9a59fdd855bc8cada4aee9bbc4aa405e7584fa08a02aae4ec25c310c9090bdc1ecce92c8ef4e1d5a2e  $file" | sha512sum -c -
