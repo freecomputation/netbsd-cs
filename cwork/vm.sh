@@ -29,6 +29,7 @@ kill "$b" "$wm" "$x"
 cd bell
 uname -a
 sysctl kern.securelevel
+tar xf ../../syssrc.tgz -C /
 make S=/usr/src/sys
 ls -l
 if modload ./bell.kmod; then
