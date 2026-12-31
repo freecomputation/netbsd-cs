@@ -1,0 +1,68 @@
+name: UNIX DVD player
+on:
+  push:
+    branches: [release/netbsd-pdf-viewer]
+    paths: ['.github/workflows/dvd-reader.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Author a two-second offline DVD test
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg dvdauthor genisoimage
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=720x480:rate=30000/1001 -f lavfi -i anullsrc=r=48000:cl=stereo -t 2 -target ntsc-dvd -aspect 4:3 test.mpg
+          export VIDEO_FORMAT=NTSC
+          dvdauthor -o testdvd -t test.mpg
+          dvdauthor -o testdvd -T
+          genisoimage -quiet -dvd-video -o disc.iso testdvd
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d
+        with:
+          release: '11.1'
+          arch: x86_64
+          mem: '4096'
+          cpu: '3'
+          copyback: true
+          run: |
+            set -eu
+            sh build/prepare-vm.sh
+            export PATH=/usr/pkg/bin:/usr/pkg/sbin:$PATH
+            printf '%s\n' mplayer >packages/core.txt
+            sh build/offline-bundle.sh --disposable-vm "$PWD/cache" >cache.log 2>&1 || { tail -60 cache.log; exit 1; }
+            cp packages/core.txt cache/requested.txt
+            cd cache
+            rm install-offline.sh workspace.sh SHA256
+            ! grep -Ei '^(windowmaker|wmaker|chalk)-' packages.lock || exit 1
+            wc -l packages.lock
+            du -sh All
+            for f in All/*.tgz; do pkg_info -Q LICENSE "$PWD/$f" | sed "s|^|$f |"; done >licenses.txt
+            cd ..
+            command -v mplayer
+            if grep -Ei '^libdvdcss-' cache/packages.lock; then exit 1; fi
+            mplayer -vo help
+            mplayer -ao help
+            mplayer -noconfig all -vo null -ao null -frames 10 -dvd-device "$PWD/disc.iso" dvd://1 >play.log 2>&1 || { tail -50 play.log; exit 1; }
+            grep -Ei 'VO:|AO:|Playing|VIDEO:' play.log
+            cp disc.iso test.mpg cache/
+            ftp -o vulns.gz https://cdn.NetBSD.org/pub/NetBSD/packages/vulns/pkg-vulnerabilities.gz
+            gzip -dc vulns.gz >cache/pkg-vulnerabilities
+            printf 'PKGVULNDIR=%s/cache\n' "$PWD" >/tmp/conf
+            pkg_admin check-pkg-vulnerabilities cache/pkg-vulnerabilities
+            if ! pkg_admin -C /tmp/conf audit-batch cache/packages.lock >cache/advisories.txt 2>&1; then
+              grep '^Package .* has a' cache/advisories.txt
+            fi
+            tar cf cache.tar cache
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dvd
+          path: cache.tar
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
