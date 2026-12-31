@@ -1,0 +1,261 @@
+# hello|Where a command begins|sh(1)  cc(1)  getpid(2)  printf(3)
+What reaches a program when you press Return? Run the same command twice and watch its process ID change. The executable on disk persists. Each invocation has its own running context, including an address space, open descriptors and a place in a tree of processes.
+The shell splits and expands the command before the program runs. Quotes control that work. In this example the space inside 'two words' survives as data. The quotes themselves disappear. Even the empty string occupies one position. A C program receives argc, the number of entries, and argv, an array of pointers to strings. argv[0] conventionally names the command. argv[argc] is a null pointer.
+The loop starts at one because the user wants to see arguments. printf can succeed while output is still buffered. Checking fflush before returning catches a later failure when the destination finally receives the bytes.
+@make hello
+./hello one 'two words' ''
+./hello one two words
+@Both runs report three arguments. Compare the angle brackets on each line. One run ends with <>. The other ends with <words>.
+@Predict the argument count for ./hello "a b"c "" and explain why the final c has no separate slot.
+@Two arguments arrive. Adjacent quoted and unquoted pieces form a single word, a bc. The second is an empty string. argc is three including the command name.
+# number|A number with a bad ending|strtol(3)  errno(2)  sh(1)
+Suppose a user requests a 12-byte buffer but types 12M. A conversion routine can recognize the initial number perfectly while the program still misunderstands the request. Decide which strings are valid before choosing a parser. Here we accept a decimal integer between 1 and 4096, with strtol's leading whitespace and optional sign.
+The return value alone cannot tell you whether conversion succeeded. Pass the address of a pointer so the library can point it at the first unconsumed character. If it still points at the beginning, no digits were accepted. A trailing character means the input failed our grammar. An absurdly long digit string can set errno to ERANGE.
+Set errno to zero immediately before this call because an old error can survive a successful conversion. This rule belongs to interfaces with an ambiguous return value. For a failed open, test its return first and inspect errno only on failure.
+@./number 12
+./number 12M
+echo $?
+./number ' +12'
+@The invalid suffix produces status 2. The last argument is accepted. A later command replaces the shell's saved status, so inspect it immediately.
+@Reject signs and whitespace as well. Preserve the range checks. Is it sufficient to reject only a leading minus?
+@Require the first character to be between '0' and '9'. With base 10 and the existing end check, signs, leading spaces and suffixes now fail. Rejecting only minus leaves plus and spaces.
+# count|What does a line count measure?|getchar(3)  ferror(3)  wc(1)
+A three-byte file can display as two rows yet have only one newline. A useful measurement starts with an exact definition. This program increments one counter for every byte and the other only for the newline byte. It makes no claim about words, glyphs, visual rows or the number of records a person intended.
+getchar returns an int. All unsigned byte values must fit alongside the distinct sentinel EOF. Storing that result in a narrow char before testing can mistake 255 for EOF or make the end condition unreachable. After the loop, ferror separates an input error from ordinary exhaustion.
+uintmax_t is an unsigned integer type wide enough for the implementation's unsigned integer types. PRIuMAX supplies the corresponding printf conversion. The guard before increment prevents wraparound. The newline count cannot overflow first because every newline was already counted as a byte.
+@printf 'X\nY' | ./count
+printf 'X\nY\n' | ./count
+printf '\000\377' | ./count
+@Expect 3 and 1, then 4 and 2, then 2 and 0. A zero byte has no special meaning to getchar. String functions would treat it as a terminator.
+@Design an alternative count that includes a final unterminated line but still reports zero for an empty file.
+@Keep the last byte seen. At a clean end add one only if bytes is nonzero and the last byte was not newline. Preserve the independent byte count and the error check.
+# copy|The contract of a short write|read(2)  write(2)  cmp(1)
+An 8193-byte input and a 4096-byte buffer invite a prediction of three data reads. Regular files often behave this way. Pipes can return whatever is available, and the kernel can interrupt an operation. The count passed to read is capacity. Its return value is the actual amount available for this iteration.
+Imagine read returns seven and write accepts three. The next write must start at buf plus three and request four. A second success of two leaves two. At every step the prefix before i has been delivered once, and the remaining suffix begins at i. That invariant is the entire reason for the inner loop.
+A negative result with EINTR calls for retry here. A positive partial result already represents progress. Repeating the original operation would duplicate bytes. A zero read for this positive request ends the stream. The program treats a zero write as failure to avoid spinning. In that case a production diagnostic should explicitly report lack of progress because errno may be stale.
+@./copy < copy.c > copy.check
+cmp copy.c copy.check
+echo $?
+@Success is silent until echo prints 0. Never redirect onto the input path. The shell could truncate it before the first instruction runs.
+@Shrink buf to three bytes. For a seven-byte regular file, how many calls to read would you expect if each call receives as much as possible?
+@Four calls return 3, 3, 1 and 0. Only the final zero establishes EOF. Shortening the buffer changes syscall overhead without changing the bytes.
+# offset|Two handles, one position|open(2)  dup(2)  lseek(2)  close(2)
+The useful picture has three layers. A descriptor is a small integer in a process. Its entry refers to an open file description maintained by the kernel. That description refers to the underlying object. Two calls to open on one path can refer to the same object through independent descriptions.
+dup makes an additional descriptor referring to the existing description. Seeking through a moves the position later observed through b. A separate open through c gives it a fresh position. No data need be read to demonstrate sharing. A seek by zero relative to the current position queries it.
+The last close of a description releases its resources. Closing a alone leaves b usable. Sharing also explains a surprise after fork when a child reads from an inherited descriptor and changes the parent's next read position. A descriptor-specific flag such as close-on-exec belongs to a different layer.
+@./offset
+./offset
+@Both runs print duplicate 7, independent 0. The source file must be in the current directory. The second invocation starts with fresh opens.
+@Replace dup(a) with another open of offset.c. Predict the printed result and the program's exit status. How could you read byte 10 without moving a?
+@Both observed offsets become zero and the old assertion returns 1. pread with offset 10 reads that position without changing the shared current offset.
+# identity|Names that survive a rename|ln(1)  stat(2)  lstat(2)  unlink(2)
+A directory binds names to objects. Create two hard links and you have two names for one object. A symbolic link is a separate object containing a pathname. Removing the target name can leave that pathname dangling even when the old object remains accessible through another hard link.
+Compare the pair of device and inode numbers. An inode number alone is local to a filesystem and can be reused later. A matching pair is evidence about these live objects at the time of observation. The link count tracks hard links, independently of how many processes have the file open.
+lstat describes a final symbolic link itself. stat normally follows it. An open descriptor is stronger evidence if the name might change while a program works. Call fstat on that descriptor to examine what was actually opened.
+@mkdir names && cd names
+printf abc > a && ln a b && ln -s a c
+../identity a; ../identity b; ../identity c
+mv a d; ../identity c; cd ..
+@Use a fresh names directory. The first two pairs match, with link count two. The symbolic link has its own identity and remains visible to lstat after the move.
+@With a renamed to d, predict what cat b and cat c do. Would changing lstat to stat change either cat command?
+@b still reaches the original three bytes. c refers to the absent name a. Changing the inspection program changes its report only. stat would fail for c.
+# entries|Reading a changing directory|opendir(3)  readdir(3)  closedir(3)
+A directory stream carries a position. Each successful readdir supplies an entry whose storage may be reused by later calls. Our counter consumes the name immediately. A program collecting names for sorting must copy them into storage it owns before advancing.
+The same null pointer can mean end or error. Reset errno before each call, then examine it immediately on the null return. Resetting once at the start is fragile if work between reads can leave errno set. Counting dot and dot-dot would add navigation entries to the answer.
+The enumeration has no promised lexical order. While another process creates and removes names, the result need not describe the directory at any single instant. Start with a private directory for a repeatable test. Later, think about the consistency contract a backup tool would need.
+@mkdir inventory
+touch inventory/a inventory/.hidden
+mkdir inventory/sub
+./entries inventory
+@Expect three entries. A hidden name is still an entry. The subdirectory counts once regardless of its contents. This lab deliberately avoids recursive descent.
+@Add inventory/sub/leaf and compare with ls -A inventory. Why is counting the output lines of ls a poor general replacement?
+@The count remains three. A filename can contain a newline. Display quoting, multiple columns and locale can also affect ls. readdir returns structured entries.
+# private|Creating a file exactly once|open(2)  umask(2)  fstat(2)  getuid(2)
+A common mistake is to ask whether a name exists and then create it. Between the two operations another process can claim the name. O_CREAT combined with O_EXCL asks the filesystem to check absence and create in one operation. This is useful even for an empty reservation file.
+In the usual permission-bit model a creation mask clears bits from the requested mode. Request 0666 and mask 0077. The result is 0600, owner read and write. Leading zero denotes octal in C. The mask cannot add executable permission. ACLs and filesystem policy may impose additional rules.
+umask changes process state. This small, single-threaded executable restores the prior mask after creation. In a multithreaded program another worker could create a file during the temporary change. For a private output ask directly for 0600. Use a trusted parent directory.
+@./private reservation
+./private reservation
+echo $?
+./identity reservation
+@In a fresh workspace the second call should fail and leave the original file intact. Its error text depends on locale. Look for the nonzero exit status.
+@What mode does 0640 with mask 0027 produce? Why is subtraction the wrong operation?
+@0640 remains 0640. The mask selects bits to clear. A masked bit that is already clear cannot borrow from a neighboring permission group.
+# buffer|Where the missing output went|setvbuf(3)  fflush(3)  exit(3)  _exit(2)
+A successful call to fputs can mean that bytes reached a library buffer in the process. The descriptor underneath may still have received nothing. The distinction matters when a program prints a prompt without a newline and then waits for the user to answer.
+This experiment requests full buffering before the first write. One path explicitly flushes. The other calls _Exit, which on NetBSD terminates without the ordinary stdio cleanup. Redirect both to files so terminal behavior does not disguise the result. File sizes give better evidence than a transient screen.
+Returning from main normally triggers library cleanup. An explicit flush gives the program an opportunity to observe failure and return an appropriate status. A flush can move data to the kernel while storage is still pending. The final experiment distinguishes that step from fsync and publication by rename.
+@./buffer > kept
+./buffer skip > lost
+wc -c kept lost
+@On the target system expect seven bytes in kept and zero in lost. setvbuf takes a request and may fail. Check the program status if your observation differs.
+@What could happen if a parent buffers one greeting, forks, and both processes return from main normally?
+@Each process inherits a copy of the unflushed bytes. Both may flush a greeting. Flush and check before fork, and use _exit on a child's failed exec path.
+# limits|Ask the machine for its bounds|getrlimit(2)  pathconf(2)  sysconf(3)
+Yesterday's number of available files is a poor constant for today's program. The kernel enforces a soft per-process resource limit and maintains a hard ceiling on how far an ordinary process may raise it. Existing open descriptors already consume part of the available space.
+A limit can belong to a path instead of the process. A name that fits in one filesystem may be too long on another mounted beneath the same directory tree. _PC_NAME_MAX asks about one component. It does not promise that an arbitrarily long sequence of valid components can be passed as one pathname.
+Some queries return minus one both on error and when no fixed bound is available. Reset errno and preserve the distinction. A successful query also does not reserve resources. Every later open still needs an error path.
+@./limits
+(ulimit -n 32 && ./limits)
+./limits
+@The middle command runs in a subshell with its own limit if the shell permits the change. The final command should recover the original figure without any repair.
+@With soft limit 32 and only descriptors 0, 1 and 2 in use, how many additional open files could fit? Why might the real count be lower?
+@At most 29 additional descriptors in this model. Other library work may use descriptors, and independent system-wide limits or permission checks can reject an open earlier.
+# child|Two returns from one call|fork(2)  wait(2)  _exit(2)
+Before fork there is one execution of the statement. On success two processes continue past it. The child sees zero. The parent sees the child's positive PID. A negative result leaves only the original process and an error. No ordering between the successful continuations is implied.
+Each process can now change its own ordinary memory. Implementations often postpone copying physical pages until a write requires separation. The program's reasoning depends on private changes being independent, regardless of that optimization. An inherited file offset can still be shared.
+waitpid asks for one particular child's state. The returned integer status is encoded. WIFEXITED tests for an ordinary exit before WEXITSTATUS extracts its small integer. A signal death needs different handling. A terminated child can occupy a process-table entry until its status is collected.
+@./child
+echo $?
+@The parent prints 7 and 12, then returns zero. The shell reports the parent's success even though its child supplied 12. Each generation chooses its own reporting policy.
+@Change the child to _exit(300). What does the parent observe? Would a pointer returned that way let the parent access a child's new allocation?
+@The low eight bits give 44. A pointer cannot be transported through this status and a private allocation in another process is not directly accessible. Use an IPC channel for data.
+# launch|Replacing a running program|execve(2)  environ(7)  env(1)
+An executable file is an input to execve. A successful call replaces the calling process image. The PID survives. The old code, stack and ordinary data are gone. A successful execve cannot return to the instruction following the call. That makes the next line an excellent place for failure handling.
+The two arrays passed to the kernel end with null pointers. Advancing argv by one drops the launcher's own name and lets the requested pathname occupy the new slot zero. The explicit environment removes inherited variables unless the example includes them. PATH here is for the launched program. execve itself uses the supplied path.
+Descriptors ordinarily survive unless marked close-on-exec. This permits intentional pipelines but can also keep resources open unexpectedly. An explicit environment alone is no sandbox. Run only trusted commands, under your ordinary account.
+@./launch /usr/bin/env
+./launch /missing/program
+echo $?
+@Look for LESSON=exec and PATH. A missing executable normally produces 127 here. The example saves errno before printing because library calls can change it.
+@Why does ./launch echo hi fail even with PATH present? Which interface would perform a search using the caller's environment?
+@The launcher requires a leading slash. execvp searches PATH for names without a slash. Its environment and search semantics differ from this example's explicit execve call.
+# session|Who receives the interrupt?|getpgrp(2)  setsid(2)  tcgetpgrp(3)
+The shell gives a job a place in several relationships. Parentage answers who launched whom and who can normally collect status. A process group gives related processes a common destination for job control. A session collects groups and can be associated with a controlling terminal.
+When terminal signal generation is enabled, the interrupt character normally directs SIGINT to the terminal's foreground process group. In a pipeline both a producer and a consumer can receive it. Directing a signal to one process by PID is a different operation.
+isatty asks whether descriptor zero names a terminal. A process can have a controlling terminal even when its standard input is redirected. This example reports both identity and the source of input so you can change one without necessarily changing the other.
+@./session
+./session </dev/null
+./session | ./copy
+@The second run reports no terminal input. In the pipeline the first program normally retains the terminal as input, while its output goes to the pipe. IDs will vary.
+@What does ./copy </dev/null | ./session say about its input? Does that prove it is a daemon?
+@It sees a pipe on descriptor zero. That says nothing conclusive about session membership or daemon status. A shell job can redirect all three standard descriptors.
+# tty|The terminal edits a line|termios(4)  tcgetattr(3)  stty(1)
+Watch an ordinary terminal while running ./copy. Type abc and pause. You may see the characters even though read has yet to return. The terminal line discipline can echo input and hold it for editing until a line delimiter arrives. Then the program writes its own copy.
+Canonical input, echo and signal generation are separate switches. ICANON selects line-oriented handling. ECHO controls display of typed characters. ISIG allows configured special characters to generate signals. A pseudo-terminal behind xterm can expose these same facilities without a physical serial cable.
+The experiment reads the settings and leaves them alone. A program that changes terminal modes must plan restoration on normal exit, errors and job-control transitions. Keeping a second xterm open is useful when testing an interactive program.
+@./tty
+./tty </dev/null
+stty -a
+@The first command usually shows all three settings on. The second reports no terminal on fd 0. Inspect stty output for the configured EOF and interrupt characters.
+@In canonical mode type abc without Return into ./copy, then press Ctrl-D once. Why might you need a second Ctrl-D to finish?
+@The first configured EOF character can deliver the pending three bytes. At the start of an empty line the next one can cause a zero-length read. Ctrl-D itself is not an ordinary byte in this mode.
+# signal|Handling an event on purpose|sigprocmask(2)  kill(2)  sigwait(3)
+Imagine checking a flag and deciding to sleep. A signal arrives just after the check. Its handler sets the flag, returns, and the main code goes to sleep anyway. A working demonstration on a quiet machine cannot rule out this ordering.
+This program blocks SIGUSR1 before sending it to itself. The signal becomes pending. sigwait consumes a matching blocked signal synchronously and returns its number through an output argument. There is no asynchronous handler trying to print through a partly updated library buffer.
+Signal dispositions, masks and pending sets answer different questions. What should happen on delivery? Is delivery currently allowed? Has an event arrived that still needs attention? For multithreaded programs arrange masks before creating workers and use pthread_sigmask. A signal sent to a process can otherwise reach an unintended thread.
+@./signal
+echo $?
+@The program should consume the pending signal and exit successfully. Removing the initial block changes the experiment fundamentally. Default delivery of SIGUSR1 can terminate the process.
+@Can a worker represent three completed tasks by sending SIGUSR1 three times and assuming the receiver will see three events?
+@No. Ordinary signals can coalesce while pending. Keep the count in synchronized state or send records through a reliable channel. A signal can tell a receiver to inspect the state.
+# relay|Why the pipe never ends|pipe(2)  dup2(2)  exec(3)  ktrace(1)
+A pipe with no bytes can mean two things. If a writer still exists, a blocking reader normally waits. When every reference to the writing end is closed, a reader can drain the remaining bytes and then receive zero. A process need never write a byte to keep a reader waiting.
+After fork both processes hold both ends. The child discards the read end and duplicates its write end onto standard output. The parent discards the write end and reads until EOF. The duplicate matters because /bin/echo writes to descriptor one without knowing there is a pipe.
+The parent drains before waiting. Reverse those operations and a sufficiently large producer can fill the bounded pipe, waiting for space while the parent waits for the child. The tiny greeting would conceal that defect. This example assumes the usual three standard descriptors were open on entry.
+@./relay
+ktrace -i -f relay.trace ./relay
+kdump -f relay.trace | more
+@Look for a different PID executing echo. Dynamic loading introduces many unrelated reads. Identify the pipe by descriptor and process, then follow the final close.
+@Which one of the parent's closes would cause a hang if omitted? Explain why reaping the child cannot cure it.
+@The parent must close fd[1]. Even after the child and all its descriptors are gone, that local reference keeps a writer alive. The reader is waiting on itself.
+# ready|When reading will not wait|poll(2)  pipe(2)  fcntl(2)
+A program monitoring several sources cannot afford to block on a quiet one while another is ready. poll lets it ask the kernel to wait until a requested operation can make progress, a condition changes, or a timeout expires. The return count tells how many entries have events.
+The first zero-time poll asks a narrower question. An empty pipe with a writer still present has no readable data. Next the writer sends one byte and closes. The reader must allow for a hangup and readable data together. Discarding the entry immediately on a hangup can lose the final byte.
+Readiness is an observation. Another consumer can act before the caller. A robust event loop often uses nonblocking descriptors and treats EAGAIN as a reason to resume waiting. This controlled single-reader example has no competing consumer.
+@./ready
+@Expect an empty pipe report, the letter k and an end report. On the final pass read can complete immediately because the result is EOF.
+@What happens if the writer stays open but sends no second byte? Why should an application distinguish a timeout from EOF?
+@After consuming k, the next poll can expire with zero ready entries. This test returns 1. A timeout says that no event arrived within a chosen interval. The writer might send more later.
+# events|Registering interest with kqueue|kqueue(2)  kevent(2)  close(2)
+With poll, the application supplies its list on every call. A BSD kernel event queue lets a program register an interest and retrieve events later. This experiment uses two kevent calls to keep the two directions visible. The first supplies changes. The second supplies space for a result.
+An event associates an identifier with a filter. For EVFILT_READ the identifier here is a descriptor. EV_ADD registers it, and EV_ONESHOT removes that registration after delivery. The descriptor remains open. Reading the byte and receiving the event are separate operations.
+The final timespec bounds the wait. A zero return means timeout. A negative return means a system call failure. EV_ERROR in a returned record is a third condition and its data field can describe the error. The lab rejects all three instead of pretending an arbitrary record means success.
+@make events
+./events
+@Expect event delivered Q. The program uses NetBSD headers and belongs to the NetBSD portion of the suite. The generic make all target leaves it for make check.
+@After the successful read, write another byte and call kevent again with the same timeout and no changes. What do you expect?
+@With no other subscriptions, the wait expires. EV_ONESHOT consumed the registration. Re-add the filter to learn about the new byte. A direct read could still obtain it.
+# mapping|Changes through a memory view|mmap(2)  msync(2)  munmap(2)
+A mapping associates a range of virtual addresses with a backing object. Touching an address can incur hidden work to bring the appropriate page into memory. A pointer makes the access convenient but does not remove storage errors, bounds or lifetime constraints.
+Here tmpfile creates a private scratch file. A stdio flush establishes three bytes before the mapping is created. The returned pointer is checked against MAP_FAILED. Offset zero satisfies page alignment. The requested range contains exactly the bytes the program will use.
+MAP_SHARED lets changes propagate to the file. msync requests synchronization, and munmap releases the mapping. rewind repositions the stream before it reads the first byte. With an independently shrinking file an address that used to be valid can fault. A prior size measurement cannot prevent another process from truncating it.
+@./mapping
+echo $?
+@Expect first byte X and status zero. No named file should remain in your working directory. The library closes the temporary file on the normal path.
+@Try MAP_PRIVATE instead, omitting msync for this variation. Which byte should fgetc see after the mapping is gone?
+@The original a. The mapped private change does not update the file. The program returns 1 because it was written to test the shared behavior. Restore the original before make check.
+# lock|Who owns a record lock?|fcntl(2)  fork(2)  wait(2)
+Two writers can read the same old value, compute separate changes and each overwrite the other. A cooperating program can ask for a record lock before the entire read, modify and write sequence. Locking the final write alone leaves the stale read possible.
+A zero-initialized flock with SEEK_SET, start zero and length zero describes the range from the beginning through future growth. F_SETLK asks immediately. A conflict can yield EACCES or EAGAIN. F_SETLKW would instead wait and would be a poor choice in this demonstration.
+Traditional POSIX record locks belong to a process. The child inherits the descriptor but does not inherit ownership of the parent's record lock. Closing another descriptor for the same file in the owning process can release its locks. Keep ownership and all closes in one well-defined portion of the program.
+@./lock
+@The child records success only when excluded. The parent keeps its own file open until the child finishes. No interactive timing is required.
+@Explain the deadlock if the child uses F_SETLKW and the parent waits before closing. Would a third process that ignores advisory locks necessarily be prevented from writing?
+@The child waits for the parent's release, while the parent waits for the child's exit. Ordinary advisory locking requires cooperation. An unrelated writer that ignores it may still write.
+# threads|A counter with two writers|pthread_create(3)  pthread_join(3)  pthread_mutex_lock(3)
+Two processes after fork can each modify their own copy of a variable. Two threads in this program instead see one static counter. Each thread has its own execution context and stack. The address of a shared object means the same thing to both.
+An increment logically reads, computes and stores. Merely declaring the counter volatile does not provide mutual exclusion. Concurrent unsynchronized access with a conflicting write causes a data race and undefined behavior in C. A plausible final number cannot prove the program correct.
+The mutex serializes updates. Joining waits for the other worker and establishes the point at which the main thread can read the final value without a concurrent update. Many pthread calls return an error number directly. A diagnostic should interpret that value rather than assume errno changed.
+@make threads
+./threads
+@Expect 20000. One worker is the original thread. The build uses -pthread so compiler and linker use their thread-aware settings.
+@Keep the same final value with far fewer acquisitions. What intermediate information would another observer lose?
+@Accumulate 10000 locally in each worker, then lock once per worker and add the subtotal. An observer using the lock would see completed chunks rather than the full progression.
+# clock|Measuring a wait|clock_gettime(2)  nanosleep(2)  time(1)
+A clock used for a calendar can jump when the system administrator corrects it. For an interval choose a monotonic clock so those corrections do not turn elapsed time into a negative duration. Record the instant before and after the operation of interest.
+A timespec splits seconds and nanoseconds. Suppose the two readings are 4.990 seconds and 5.010 seconds. The seconds field increases by one while the nanoseconds field decreases by 980 million. Convert differences using consistent units to get 1000 minus 980 milliseconds.
+nanosleep can return early when interrupted and report a remaining interval. This example retries with that remainder. The requested delay is a lower target under ordinary completion. The scheduler might run something else for a while before returning the processor to us.
+@./clock
+time ./clock
+@Expect approximately 20 milliseconds or more, allowing for clock resolution. The shell measures additional startup and reporting work. CPU time can be far lower than elapsed time.
+@A task sleeps a full second after doing 40 ms of work each cycle. How late will the hundredth cycle finish relative to one hundred perfect seconds?
+@About four seconds late before overhead. For periodic work advance a monotonic deadline by one second each cycle and sleep only the remaining time. Choose how to handle missed deadlines.
+# local|Messages inside the machine|socketpair(2)  send(2)  recv(2)  unix(4)
+A pipe has a reading end and a writing end. A socket pair gives two connected endpoints and permits communication in either direction. AF_UNIX keeps this example inside the kernel of one computer. No network card, DNS lookup or pathname is involved.
+SOCK_DGRAM preserves message boundaries. Send one message and a successful receive consumes one message. A buffer shorter than that datagram can discard the excess. With a stream a short read instead leaves remaining bytes in order for future reads.
+The example uses sizeof on an array initialized by a string literal. The transmitted length therefore includes the final zero. It compares both the length and every byte before calling puts. Treating arbitrary incoming bytes as a C string without a terminator could read beyond the buffer.
+@./local
+@Expect local datagram. The visible output hides the trailing zero that crossed the socket. Look at the source to account for that byte.
+@Pass 4 as the receive length instead of sizeof data. Where does the program stop? Would another receive fetch the rest of the datagram?
+@The length test fails. The trailing part has already been discarded. perror may print a misleading message after a successful short receive, since a short count need not set errno.
+# frame|Finding records in a stream|fread(3)  stdio(3)  ascii(7)
+Suppose one sender writes two messages before a reader wakes. A byte stream can deliver both in a single read or split either across several reads. A protocol must supply the boundaries. This one starts each record with an unsigned byte specifying the payload size.
+An initial zero denotes an empty record. EOF at the boundary ends a valid stream. EOF after a positive length but before its promised bytes is truncation. A production reader might report the record number and whether the underlying cause was an I/O error.
+A one-byte length bounds the payload at 255 bytes. fread requests one-byte elements so its return value counts bytes. The output uses hexadecimal because a payload may contain embedded zeroes or terminal control characters. It never interprets the payload as instructions.
+@printf '\003A\000B\000' | ./frame
+printf '\002Z' | ./frame
+echo $?
+@The first stream prints 3: 41 00 42 and then 0: on its own line. The second stream declares two bytes and supplies only one. It must fail.
+@Design a two-byte, big-endian version. What is the value of 01 02 in hexadecimal byte notation? What should change before allocating space?
+@The length is 1 times 256 plus 2, or 258. Read both header bytes before decoding, distinguish a partial header from clean EOF, enforce a policy limit and check allocation.
+# loop|A network without a cable|socket(2)  bind(2)  getsockname(2)  ip(4)
+Even an offline workstation can run a network experiment. IPv4 loopback delivers packets within the local machine. An address and port together identify the intended local UDP endpoint in this example. We bind only to 127.0.0.1 and request port zero so the kernel chooses an available port.
+getsockname returns the address actually assigned. Initialize its length argument to the buffer capacity. The kernel can then report how much it supplied. IPv4 addresses and ports use network byte order. Convert the address constant with htonl and the returned port with ntohs before printing.
+sendto accepting a message is a local event. It cannot establish that another application processed that message. This lab explicitly receives a byte and checks its value. An alarm bounds a stall in this disposable experiment. For a service use a timed event loop and handle timeout as a normal outcome.
+@ifconfig lo0
+./loop
+@Look for 127.0.0.1, a varying port and local delivery. If loopback is unavailable, run SKIP_LOOP=1 make check for the other experiments. No internet is required.
+@Why does replacing loopback with an unspecified bind address change the exposure of a test even if the sender remains local?
+@The receiving socket could then accept traffic arriving through other local interfaces, subject to routing and firewall rules. Binding specifically to loopback narrows the audience.
+# supervise|A bounded restart policy|execv(3)  wait(2)  sleep(3)
+A supervisor needs a definition of failure before it needs a loop. Here the child can return zero for completion, 75 for a temporary failure, or anything else for a permanent failure. The code treats signal death as a stop condition. These are application rules, not automatic kernel policy.
+After fork the child replaces its image. The parent waits for exactly that PID and decides whether a second attempt is justified. A pause and an upper bound prevent a failing child from spawning an unbounded retry cycle. The parent stays in the foreground so its diagnostics remain visible.
+A retry repeats side effects. Recomputing a report from a regular file can be reasonable. Appending a transaction or consuming a shared pipe may duplicate or lose work. A supervisor that promises a restart must also describe where the next attempt gets its input and how it recognizes work already committed.
+@./supervise /bin/sh -c 'exit 75'
+echo $?
+./supervise /bin/sh -c 'exit 0'
+@Expect three failure messages, two pauses and final status 75 for the first invocation. The second invocation succeeds silently.
+@If a child consumes the first kilobyte of redirected standard input and requests a retry, at what position will the next child normally start?
+@It inherits the same open description, with an advanced offset for a regular file. Library read-ahead may advance it even further. Reopen a stable named input for each attempt if the contract requires replay.
+# journal|Publishing a complete report|mkstemp(3)  fdopen(3)  fsync(2)  rename(2)
+A program that opens its published report with truncation destroys the previous good copy before it knows whether the next run can finish. This capstone collects a byte and newline count into a private temporary file. It publishes the new result only after the stream and descriptor operations succeed.
+mkstemp chooses and opens a unique path in the current directory. fdopen gives that descriptor a stream. fflush moves pending library data toward the kernel. fsync requests synchronization of file contents. fclose checks final stream errors and consumes the descriptor. rename switches the public name within one filesystem.
+Atomic visibility differs from surviving sudden power loss. This program does not synchronize the containing directory. Concurrent writers could also replace each other's results. Work only in a fresh private directory because successful runs intentionally replace report.txt.
+@mkdir trial && cd trial
+printf 'X\nY' | ../journal
+cat report.txt
+cd ..
+@Expect bytes=3 and lines=1 on separate lines. A reader that opened the old report before replacement can still read the old object.
+@Explain why a signal before rename can leave a temporary file and yet preserve the last published report. What would you change for two writers?
+@The temporary name is separate until rename succeeds. Abrupt termination can skip unlink. Serialize cooperating writers with a stable separate lock file. Locking the replaced inode would allow a new opener to lock a different object.
