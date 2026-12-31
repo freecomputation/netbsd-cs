@@ -58,6 +58,11 @@ def theseus(cache, work):
         '-o', binary, './cmd/theseus-ccm')
     for trial in ('interrupt', 'restart'):
         run(sys.executable, '-B', src/f'testdata/vm/{trial}.py', binary)
+    final = subprocess.check_output([sys.executable, '-I', src/'testdata/handoff.py', binary],
+                                    cwd=src, text=True).strip()
+    if final != 'befc3695521865dfa11abb92ce3e08f4f8e02f72a3e587d4f26202472fa6e038':
+        raise ValueError('unexpected final worker checkpoint')
+    print('Verified fresh worker handoff', final)
     return [binary]
 
 

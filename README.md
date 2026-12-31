@@ -35,7 +35,7 @@ csupdate lab
 
 `csupdate read` opens the terminal library. Choose a number or use `csupdate read guide` to open a title directly. Press `q` to return. `csupdate books` and `csupdate projects` locate the offline collection. The same tour is in `~/START-HERE.txt`.
 
-The initial foundation includes 20 runnable experiments. The workstation profile adds Python bisection and PARI/GP. `csupdate lab --all` requires every experiment. To edit a program, copy it to your own workspace first.
+The initial foundation includes 20 runnable experiments. The workstation profile adds Python bisection and PARI/GP. It also extends the checkpoint experiment with an independent replay and five Coq proofs of the continuity model. `csupdate lab --all` requires every experiment. To edit a program, copy it to your own workspace first.
 
 ```sh
 src=$(csupdate resources)
@@ -60,7 +60,7 @@ The result is a 7 GiB raw BIOS image. Use the [full build instructions](docs/int
 
 ## Software and security
 
-The image contains 746 distinct package archives across eight overlapping profiles, plus the NetBSD sets, source archives, project kits and books. The 46-package foundation has no matches in the signed advisory snapshot dated 24 December 2026. Other profiles have [known matches](docs/software.md). The package archive lock records exact bytes. Review package provenance, current advisories and redistribution terms before use or publication.
+The image contains 792 distinct package archives across eight overlapping profiles, plus the NetBSD sets, source archives, project kits and books. The 46-package foundation and the languages and extended profiles cover 300 distinct packages with no matches in the signed advisory snapshot dated 24 December 2026. Other profiles have [known matches](docs/software.md). The package archive lock records exact bytes. Review package provenance, current advisories and redistribution terms before use or publication.
 
 ```sh
 csupdate offline

@@ -23,7 +23,7 @@ AUTH = {
 }
 RELEASE_KEY = '271133262BF35CB50D4F504689261E17F5EF49FF'
 ADVISORY_KEY = 'B8DD404FC682CF473AEEE227CD605D62E1EC970A'
-PACKAGE_LOCK = '60910a7df19c5532d2e8c96e69955e24d4dff9a1672f6b38c96692f8f4c71699'
+PACKAGE_LOCK = Path(__file__).with_name('pkgsrc.sha256').read_text().strip()
 VULN_URL = 'https://cdn.NetBSD.org/pub/NetBSD/packages/vulns/pkg-vulnerabilities.gz'
 SOURCES = {name: sha for sha, name in (s.split() for s in
            (registry.ROOT/'build/source-sha512.txt').read_text().splitlines())}
@@ -81,6 +81,16 @@ def authenticate(cache, scratch):
                 raise ValueError(f'wrong git archive revision for {name}')
 
 
+def metadata(contents, name, row):
+    """Reconcile the installer's dependency and conflict rules with the resolver."""
+    fields = {b'@name': [name], b'@pkgdep': row['DEPENDS'], b'@pkgcfl': row['CONFLICTS']}
+    lines = [line.split(None, 1) for line in contents.splitlines() if line.startswith(b'@')]
+    for tag, expected in fields.items():
+        actual = [parts[1].decode() if len(parts) == 2 else '' for parts in lines if parts[0] == tag]
+        if sorted(actual) != sorted(expected):
+            raise ValueError(f'{tag.decode()} mismatch for {name}')
+
+
 def packages(cache, output):
     """Check the aggregate lock before parsing any package archive."""
     groups, chosen = registry.resolve(cache/'pkg/pkg_summary.bz2')
@@ -100,9 +110,7 @@ def packages(cache, output):
             entry = next(iter(package))
             if entry.name != '+CONTENTS' or not entry.isfile() or entry.size > 32*1024**2:
                 raise ValueError(f'invalid package metadata for {name}')
-            names = [s for s in package.extractfile(entry).read().splitlines() if s.startswith(b'@name ')]
-            if names != [b'@name '+name.encode()]:
-                raise ValueError(f'invalid package identity for {name}')
+            metadata(package.extractfile(entry).read(), name, chosen[name])
     registry.check_advisories(cache, output/'profiles', groups)
     registry.write_index(output/'packages.tsv', chosen)
     for group, names in groups.items():

@@ -1,6 +1,6 @@
 # Software on the native image
 
-The BIOS image carries all 20 selected NetBSD sets, five source sets and 746 distinct pkgsrc archives. These include dependencies shared across profiles. A fresh system installs the foundation. Additional profiles can be selected independently. Packages are stored under `/usr/local/share/netbsd-cs/offline/All`.
+The BIOS image carries all 20 selected NetBSD sets, five source sets and 792 distinct pkgsrc archives. These include dependencies shared across profiles. A fresh system installs the foundation. Additional profiles can be selected independently. Packages are stored under `/usr/local/share/netbsd-cs/offline/All`.
 
 ## Choosing tools
 
@@ -23,15 +23,17 @@ The table counts **distinct package versions with advisory matches** against the
 | Profile | Packages | With matches | Examples |
 |---|---:|---:|---|
 | foundation | 46 | 0 | Git, Bash, tmux, ripgrep, GNU Make, CMake, Lua, Guile, SBCL, SQLite, Maxima, Z3 |
-| languages | 21 | 0 | Go 1.26, Ruby 3.4, Tcl, GHC, OpenJDK 21, OCaml, Dune, Findlib |
-| extended | 223 | 0 | Pandoc, GMP, OpenBLAS, GLPK, Ninja, rsync, protobuf, xdotool, Unicode fonts |
-| workstation | 231 | 13 | Python 3.13, Rust, Emacs, NASM, PARI/GP, Octave, Graphviz, Open MPI, Window Maker, Lynx, Viewnior, Chalk build tools |
+| languages | 123 | 0 | Go 1.26, Ruby 3.4, Tcl, GHC, OpenJDK 21, OCaml, Dune, Findlib, Zarith, GNU Prolog, SML/NJ, Idris, Hare |
+| extended | 226 | 0 | Pandoc, GMP, OpenBLAS, GLPK, Ninja, rsync, protobuf, xdotool, Unicode fonts, rlwrap, Bochs |
+| workstation | 243 | 13 | Python 3.13, Coq, Rust, Emacs, NASM, PARI/GP, Octave, Graphviz, Open MPI, Window Maker, Lynx, Viewnior, Chalk build tools |
 | mathematics | 84 | 8 | R, NumPy, SciPy, Matplotlib, SymPy, ReportLab, gnuplot |
 | systems | 165 | 14 | QEMU, Clang, LLVM, LLD, Zig, Meson, flex, Bison, Ninja and systems utilities |
 | writing | 391 | 3 | Pandoc, TeX Live basic and LaTeX collections |
 | desktop | 144 | 16 | Dillo, Firefox, tint2, PCManFM, Xfce Terminal, Wi-Fi manager, MuPDF, Poppler utilities, MPlayer |
 
-The NetBSD base provides C, C++, the native debugger and assembler, BSD make, shell utilities, manual pages, X11, twm and xterm. `csupdate launch scheme` finds Guile in its version-specific pkgsrc directory. The initial console and laboratory work without a graphical session.
+The foundation, languages and extended profiles together provide 300 distinct packages. The NetBSD base provides C, C++, the native debugger and assembler, BSD make, shell utilities, manual pages, X11, twm and xterm. `csupdate launch scheme` finds Guile in its version-specific pkgsrc directory. The initial console and laboratory work without a graphical session.
+
+With the workstation profile installed, run `csupdate lab checkpoint` as an ordinary user. It checks a live worker handoff, replays the computation in Python and checks the Coq continuity model. The proofs cover the model. The implementation still needs runtime tests.
 
 ## Installing additional tools
 

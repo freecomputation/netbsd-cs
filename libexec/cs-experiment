@@ -56,14 +56,20 @@ case "$lab" in
             printf '\001\000\003\350\001\001\000\001\002\002\000\000\004\003\002\000\003\000\001\000\005\000\000\002\007\000\000\000' >"$dir/program"
             "$tool" init "$dir" 00112233445566778899aabbccddeeff
             if [ "$mode" = interrupted ]; then
-                rc=0
-                "$tool" resume "$dir" 777 || rc=$?
-                [ "$rc" = 10 ]
+                # Resume in separate processes at instruction 777 and 2156.
+                for budget in 777 1379; do
+                    rc=0
+                    "$tool" resume "$dir" "$budget" || rc=$?
+                    [ "$rc" = 10 ]
+                done
             fi
             "$tool" resume "$dir" 5000
             [ "$(wc -c <"$dir/state")" -eq 136 ]
         done
         cmp "$work/interrupted/state" "$work/uninterrupted/state"
-        check befc3695521865dfa11abb92ce3e08f4f8e02f72a3e587d4f26202472fa6e038 cksum -q -a SHA256 "$dir/state";;
+        check befc3695521865dfa11abb92ce3e08f4f8e02f72a3e587d4f26202472fa6e038 cksum -q -a SHA256 "$dir/state"
+        if [ -f /var/db/netbsd-cs/workstation.lock ]; then
+            sh "$src/formal-methods/continuity.sh"
+        fi;;
     *) exit 2;;
 esac

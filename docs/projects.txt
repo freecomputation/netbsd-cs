@@ -16,11 +16,18 @@ Linux guest, a verified host key and your own credentials.
 
 Theseus CCM
     csupdate lab checkpoint
-    less theseus-ccm/README.md
+    less theseus-ccm/docs/milestone-4.md
+    less theseus-ccm/proof/Continuity.v
 
-The command in bin/theseus-ccm can save and resume a small computation.
-The experiment compares its saved state with an uninterrupted run. No
-cluster or background process is started.
+The experiment stops at steps 777 and 2156 and resumes to step 4003.
+Compare the 136-byte result with an uninterrupted run. With the workstation
+profile, this lab also replays a sequence of requests using fresh workers
+and checks five formal results with Coq. The proof concerns the execution
+model. The replay tests the implementation. Neither starts a cluster.
+
+Try changing one budget in a private copy of testdata/handoff.json. Run
+its companion handoff.py with the full path to bin/theseus-ccm. Identify
+the first reply that differs and explain why the check stopped there.
 
 Chalk
     csupdate chalk help
