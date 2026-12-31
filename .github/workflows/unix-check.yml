@@ -28,4 +28,4 @@ jobs:
             useradd -m reader
             cp -R book/unix/src /home/reader/
             chown -R reader /home/reader/src
-            su - reader -c 'cd src && make check'
+            su - reader -c 'cd src && make check && make clean'
