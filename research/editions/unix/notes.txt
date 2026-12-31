@@ -1,0 +1,167 @@
+# Your first session
++Read and build without a network
+Open an xterm under TWM. Work at your ordinary user's $ prompt. If you see a root shell you opened with su, type exit first. The book expects NetBSD 11.1 amd64 with the compiler and manual sets. Everything you need for the core lessons is in the base system and this archive.
+>cd ~/unix2|~|less UNIX.txt|~|cd src|~|make check
+In less press Space for the next screen, b to move back, / followed by a search term and Return to search, n for another match and q to quit. Use sh read.sh 15 to jump to experiment 15. In the PDF click a contents entry. Each experiment is followed by its full source listing.
++How to use this course
+First predict an observation. Run the command and record the exact status or byte count. Change one line and rebuild with make followed by the program name. Explain any discrepancy before reading the answer. Start each experiment in ~/unix2/src. Run commands one at a time. Use a fresh extraction for repeated file-creation experiments.
+>cp hello.c hello.saved|~|vi hello.c|~|make hello|~|./hello 'first run'
+In vi type i to insert. Press Escape, then :wq and Return to save and exit. Use :q! to abandon an edit. Keep the archive for recovery. The supplied make clean removes built executables. It leaves edited sources and your own files alone.
++The route
+Study 01 through 10, then take Practical I. Continue through 18 for II and 26 for III. Build the report project after 27. Continue through 35, take IV and complete the pipeline project. Six listings revisit the earlier offline lab kit. A different directory keeps that work intact. This independent course requires neither the kit nor a commercial textbook.
+# Reading C at the system boundary
++Follow a five-byte object
+>char word[] = "Unix";|~|char *p = word + 1;|~|printf("%s\\n", p);
+The array contains U, n, i, x and a zero byte. The pointer designates n. The %s conversion walks forward to the zero and prints nix. sizeof word is five here. Inside a function declared with a char array parameter the parameter behaves as a pointer. Pass the length separately.
++Read the type before the loop
+size_t represents sizes. ssize_t can also represent the negative failure sentinel used by read. Test for failure before converting to an unsigned size. &x gives an address and *p accesses the object there. A pointer is useful only while the underlying object remains alive and the access stays in bounds. A structure groups fields. s.field selects one, and p->field follows a pointer first.
++Compile in stages
+>cc -std=c99 -Wall -Wextra -g -O0 -c hello.c|~|cc -o hello hello.o|~|./hello 'one two'|~|echo $?
+Headers declare interfaces. Compilation produces object code, and linking resolves references against libraries. An undefined reference and a missing declaration occur at different stages. -g preserves debugging information and -O0 keeps source-level stepping approachable. A clean build still needs tests.
++Know which side you are watching
+The shell arranges redirection. The library may buffer data. The kernel checks descriptor access and moves bytes. A failure at one layer can appear later at another. Standard input, output and error conventionally use descriptors 0, 1 and 2. Keep diagnostics on stderr so a pipeline can consume stdout. For comparison read man 2 write and man 3 printf.
+# Practical I   /   Byte accounting
++Conditions
+Open book, 30 points. Work in a new directory. Copy the source you need and retain the originals. Produce a transcript, a short C program and a written explanation. A complete result includes an error case.
++1   Predict before running   /   8 points
+>printf 'a\\000b\\nlast' > sample|~|./count < sample|~|wc -l sample
+Predict the two counts. Explain what a routine that uses strlen on the whole input would miss. Give a second input with the same total byte count and a different newline count.
++2   Build a filter   /   14 points
+Adapt copy.c into a filter that preserves every byte except ASCII lowercase letters, which it changes to uppercase. Use a fixed memory budget. Handle binary data and short writes. Report failures to standard error. Test with an empty file, a zero in the middle, and an input longer than two buffers. Use cmp to check an expected file.
++3   Diagnose a false success   /   8 points
+A student reports that ./copy < original > original returned zero but the document vanished. Explain the order of events. Give a procedure that preserves the only good copy while the output is being tested.
++Grading
+Award explanation points only for a causal explanation. A transcript showing a result without a prediction earns at most half on that item. After marking, use a different input to check your correction.
+# Solutions I   /   Byte accounting
++1   Eight bytes, one newline
+The sequence is a, zero, b, newline, l, a, s, t. The line-count option of wc reports one. strlen stops at the zero after a. Eight literal x bytes have no newlines. Award two points each for byte count, newline count, zero handling and alternate fixture.
++2   Transform exactly the bytes read
+Insert this loop between the read checks and the existing short-write loop. Use unsigned byte values in the comparison. The contract explicitly names ASCII, so the arithmetic is appropriate for this target.
+>for (ssize_t k = 0; k < n; ++k) {|~|    unsigned char ch = (unsigned char)buf[k];|~|    if (ch >= 'a' && ch <= 'z')|~|        buf[k] = (char)(ch - 'a' + 'A');|~|}
+>printf 'a\\000z' | ./upper > got|~|printf 'A\\000Z' > want|~|cmp got want
+Award four for bounds and byte preservation, four for short writes and errors, and two for each of the three test classes. To generate a larger case, build repeated blocks with a shell loop. Check bytes across a block boundary.
++3   Truncation belongs to redirection
+The shell opens the source and then opens the same object for output with truncation. By the time the first read executes the file is empty. Normal EOF is success. Award four for this sequence. Award four for producing a separate temporary result, checking status and contents, and retaining a backup before replacement. Two hard links to the same object have the same problem.
+# Practical II   /   A silent pipeline
++Scenario
+A parent creates a pipe and forks. The child duplicates the write end onto descriptor one and runs a producer. The parent intends to count the output. Sometimes the pipeline prints nothing. Work from the call sequence before using a tracer.
++1   Account for every reference   /   10 points
+Assume pipe created descriptors 3 and 4 in that order. List the relevant descriptors in each process immediately after fork and again immediately before exec after a correct cleanup. State precisely when a blocking reader can observe EOF.
++2   Separate two hangs   /   10 points
+Version A leaves 4 open in the parent but reads immediately. Version B closes 4 but calls waitpid before reading. Predict behavior with a one-byte producer and with output larger than the pipe can hold. Explain which version can fool a small test.
++3   Collect evidence   /   10 points
+>ktrace -i -f exam.trace ./relay|~|kdump -f exam.trace | more
+Identify the parent, the child, the redirection and the transition to the new image. Record one piece of evidence for each. Explain why seeing a system call in the trace does not by itself prove success. Never trace a session containing private inputs.
++Extension
+Sketch an exec-error reporting pipe whose child write descriptor closes automatically on successful exec. Explain when a failure record is stronger evidence than a particular exit status.
+# Solutions II   /   A silent pipeline
++1   The descriptor ledger
+Before cleanup both processes have 3 for reading and 4 for writing. In the parent only 3 remains from this pipe. In the child descriptor one refers to the write end, while 3 and 4 are closed. Unrelated standard descriptors remain. Award four points for the initial ledger and four for the final one. Award two for requiring both an empty pipe and no remaining writers.
++2   Two distinct waiting conditions
+A can deliver all the producer's bytes, but the parent eventually waits for its own writer. It fails even with one byte. B works when the producer can deposit everything and terminate. On larger output the producer blocks waiting for space, while the parent is waiting for termination. Award five for each account. The repair drains the pipe before the blocking wait and closes every unused writer.
++3   Reading the trace
+Look for related PIDs around fork, the child's duplication onto 1, its exec call and a parent read on the pipe. The dynamic linker can issue open and read calls of its own. Separate records by PID and descriptor lifetime. Match call and return records to distinguish an attempted operation from its outcome. Award two per observation and two for distinguishing the return.
++Extension answer
+The child can set close-on-exec on a separate writer before launching the target. On failure it saves errno and sends a fixed-size error record before _exit. The parent closes its writer and handles partial reads. A target may itself exit 127. EOF without an error record is consistent with success but can also follow premature death, so collect the wait status too.
+# Practical III   /   State and failure
++1   A partial record   /   10 points
+The input to frame.c contains hexadecimal bytes 02 61 62 00 03 7a and ends there. Write the successful output, final status and failure reason. A student proposes treating the short final payload as a complete message. State one consequence for the receiver.
++2   Ownership   /   10 points
+Two threads each add 10000 to a shared counter one unit at a time. A proposed optimization reads total under a lock, releases the lock, computes a new value, then takes the lock again to write it. Produce one interleaving that loses work. Explain why each individual access can be protected while the algorithm is still wrong.
++3   Boundaries   /   10 points
+A worker accepts a stream, consumes half of the input, and exits 75. A supervisor restarts it with the same inherited descriptor. Compare a pipe, a redirected regular file, and a program that opens a named input afresh on each start. Identify what is needed to avoid publishing duplicates.
++Practical challenge
+Run ./clock five times. Record minimum and maximum. Explain why these observations cannot prove an upper bound on the delay. Change the request to 1 ms and compare. Record the system load and the clock you selected.
++Scoring
+Score the three numbered items independently. Review any item below eight points. Complete the practical challenge even if all answers are correct.
+# Solutions III   /   State and failure
++1   The prefix can succeed
+The output records are 2: 61 62 and 0: on separate lines. The next length is three but only one payload byte remains. The error goes to stderr, and the exit status is one. A consumer might already have acted on the valid prefix. If a file must be accepted as a unit, publish only after complete validation. Award four for the prefix, three for the failure and three for consequences.
++2   Protect the whole transition
+Thread A reads 9. Thread B reads 9. Each computes 10. A writes 10, then B writes 10. All accesses can be inside their own critical sections. The compound transition from observation to commit needs one critical section, or an appropriate atomic read-modify-write. Award four for the schedule, three for the distinction between races and logical defects and three for a repair.
++3   Design for replay
+A pipe has discarded bytes already read. A regular file may be seekable, but the next child inherits the advanced offset. A fresh open starts at the beginning if the pathname still identifies the intended data. Store a stable input or checkpoint and assign a request identifier. Arrange for repeated publication with that identifier to have one effect. Award two per input model and four for a replay policy.
++Practical challenge
+The five timings describe five samples. They say nothing about the scheduler's worst case. A different load can delay a runnable process. Use monotonic elapsed time, separate measurement overhead and report the actual range. A clock's resolution and a scheduler's delay are different quantities.
+# Practical IV   /   The convincing zero
++Evidence before diagnosis
+Work in ~/unix2/src after make check. A counter has produced a well-formed zero report for a file you know contains data. Reproduce that symptom without altering the lab binaries. Use a new practice directory. Stop if the directory already exists.
+>mkdir case4 && cd case4|~|cp ../pipeline ../count .|~|printf 'oak\nelm\n' > input|~|./pipeline < input > answer|~|echo $?|~|cat answer
++1   Explain the discrepancy   /   10 points
+Before running the sequence, predict the contents of answer and the status printed by echo. Describe the producer's failure path, the condition that the consumer observes and the policy that determines the parent status. Which instruction accounts for the silence on standard error?
++2   Repair the experiment   /   10 points
+Copy the missing executable into case4. Repeat the run, preserving the failing output for comparison. Demonstrate that an empty input can produce the original output with a different exit status. Explain why redirecting diagnostic messages into the data pipe could turn a useful error into a plausible count.
++3   Review a tempting optimization   /   10 points
+A colleague proposes returning failed(a) || failed(b) directly. Predict which system call may never happen. Explain how the answer changes in a program that launches a new job every minute and remains alive for months.
++Leave a trail
+Record your three observations in the order input, producer present, output, status. Return to the source directory with cd .. before taking another experiment. No extra privileges or network access are required.
+# Solutions IV   /   The convincing zero
++1   Empty stream, failed production
+The first stage tries to execute ./copy relative to case4. Since no such file exists there, the child calls _exit(127) without printing a message. That closes its remaining writer. Once the parent also closes its copies, the second stage reaches EOF and prints 0 bytes, 0 newlines. The parent returns 1 because one child failed. Award three points for each process and one for identifying the silent exit.
++2   Evidence from three runs
+>cp ../copy .|~|./pipeline < input > repaired|~|echo $?|~|cat repaired|~|./pipeline </dev/null > empty|~|echo $?|~|cmp answer empty
+The repaired run counts eight bytes and two newlines with status zero. The empty run reports zero bytes and zero newlines with status zero. cmp succeeds on the two zero reports even though one job failed. Award four points for the repair, four for comparing identical output with different statuses and two for keeping diagnostics on descriptor two. A diagnostic written onto descriptor one would itself become bytes to count.
++3   Reap first, combine second
+Short-circuit OR avoids evaluating its right operand if the left operand is true. A failed producer would skip failed(b), including the second waitpid. A short-lived launcher may exit before the omission is visible. A persistent launcher can accumulate terminated children awaiting collection. Award five for identifying the skipped call and five for the lifetime argument. Collect each status independently and combine only the stored results.
+# Project I   /   A report that survives failure
+Start with journal.c in experiment 27. Build a tool named census that accepts one trusted input file and a destination directory you own. Produce an exact byte count, newline count and longest line length in bytes excluding the delimiter. Count a final unterminated line in the maximum. Do not require the input to fit in memory.
++Acceptance tests
+An empty input yields three zeroes. The bytes a, zero, b, newline, x yield 5, 1, 3. A final newline does not increase the maximum. A 9000-byte line crossing several buffer boundaries must still measure 9000. Refuse an unreadable source. Preserve an existing report on an input failure. Repeating a run on unchanged input must not append duplicate results.
++Implementation sketch
+Maintain current, maximum, bytes and newlines. For each non-newline byte advance current after an overflow check. On newline fold current into maximum and reset current. Fold once more at clean EOF. Create a unique output beside the final name, check flush, sync and close, then rename. For competing writers take a cooperating lock on a persistent sibling file before collecting. Keep the lock until publication is complete.
++Review your design
+Award 25 points for measured values including binary input, 20 for bounded memory and overflow checks, 20 for preserving the old file on errors, 15 for process coordination and 20 for reproducible tests and a short explanation of durability limits. Require at least 90 and rerun failed cases after every correction. A wrong count or destroyed previous result requires a retry regardless of score.
+# Debugging without an internet connection
++Build, stop and inspect
+>cd ~/unix2/src|~|make clean && make relay|~|gdb ./relay
+At the debugger prompt enter the following separately. Step until pipe has succeeded before reading the array. Uninitialized values are not evidence about the kernel. GDB generally follows the parent by default. Use ktrace -i to observe both processes.
+>break main|~|run|~|next|~|next|~|print fd[0]|~|print fd[1]|~|continue|~|quit
++Distinguish failures
+A shell message saying command not found often means the current directory is absent from PATH. Try ./relay. Permission denied may indicate a non-executable file or a noexec mount. Copy the source to your home directory and rebuild there. A missing header suggests an incomplete compiler set. Check ls /usr/include/stdio.h and command -v cc.
+If a command waits for input, check how descriptor zero was connected. Use Ctrl-D on an empty canonical line for EOF. Ctrl-C interrupts the foreground group when configured. Inspect ps -j in another terminal. Save a minimal input before debugging. Trace only your own lab commands.
++Restore your working copy
+Keep the original archive. Extract into a fresh directory if you need an untouched version. Compare with diff -u old.c new.c. Do not overwrite your only modified source. Git is optional. With it, use git init in src, git add *.c Makefile check.sh and git commit after configuring your local name and email. No remote is needed.
+# Workbench   /   Emacs and local history
++Keep an experiment reversible
+These commands use the optional Emacs and Git packages. The course itself uses only the base compiler, tools and manuals. Check the programs independently of your shell's search path.
+>/usr/pkg/bin/emacs --version|~|/usr/pkg/bin/git --version
+If these work but the short names fail, run the following in this terminal. It changes only the current shell and its children.
+>export PATH=/usr/pkg/bin:/usr/pkg/sbin:$PATH|~|cd ~/unix2/src|~|emacs -nw pipeline.c
+Hold Control for each C- key. C-x C-f opens a file. C-x C-s saves. C-x C-c exits. Press Escape, then x, type compile and press Return. Supply make pipeline copy count in the prompt. C-x followed by the grave accent goes to the next reported diagnostic. C-g cancels an unfinished command. C-h t starts the built-in tutorial.
++Save a baseline before making changes
+Only initialize a repository in your own fresh source directory. If you already work within a repository, inspect git status first. Set a name and email locally if required. Use values you are willing to store in your commit metadata.
+>git init|~|git add Makefile check.sh *.c|~|git commit -m 'Baseline before pipeline experiments'|~|git status --short
+Now change the message in count.c, save it, run make count and inspect git diff -- count.c. Use git show HEAD:count.c > count.original to recover a separate copy without discarding your changes. A commit on this disk does not protect against loss of the disk. Keep a separate copy of your own work on another device.
+# Project II   /   Trustworthy pipelines
++Design brief
+Build a program named tally using experiments 27 and 35. It reads a finite regular file and publishes the byte and newline counts in a private working directory. It must never publish the counter's plausible zero when the producer failed. The previous good report must remain available on any detected failure before publication.
++Plan the three paths
+The input is an opened file, the transport is a pipe, and the candidate report is a unique temporary file beside the final report. Make these three roles visible in your diagram. Feed descriptor zero in the producer from the input file. In the consumer connect descriptor one to the candidate file. Use the same directory for the candidate and final name so rename does not cross filesystems.
++What to turn in
+Supply tally.c, a Makefile, a repeatable shell test and a one-page design note. Document assumptions about file ownership, open standard descriptors, executable paths, concurrent writers and failure recovery. Run as an ordinary user. Keep the existing copy and count executables in a directory you control.
++Acceptance cases
+A file with no bytes publishes a legitimate zero. A file containing 00 0a ff in hexadecimal reports three bytes and one newline. A two-megabyte zero file must complete without a pipe stall. A missing producer or consumer must leave yesterday's report unchanged. A destination occupied by a directory must fail cleanly. Use separate scratch directories for destructive cases.
++Score
+Award 20 points for descriptor ownership, 20 for child-status collection, 20 for exact binary results, 20 for safe publication and 20 for failure tests. Repeat until at least 90. Any published result after a failed stage requires a repair regardless of the score.
+# Project II   /   Design review
++One defensible ordering
+Open the input and reserve a candidate file with mkstemp before starting workers. Create the pipe. Start the producer, then the consumer, and make both close every original descriptor no longer needed. The parent closes both pipe ends and the input descriptor. Retain the candidate descriptor for synchronization after both waits.
++Prefer observable failure
+Report setup failures on standard error. If a second fork fails, the parent must close both pipe descriptors, terminate and reap any surviving worker it owns, and remove the candidate. Once both workers are started, record each status separately. Either signal death or a nonzero status vetoes publication. A read error is a failed measurement even when a partial count looks reasonable.
++Commit point
+Only after successful waits should the parent check fsync and close on the candidate and attempt rename. A successful rename changes the visible name. A later failure to synchronize the parent directory is a separate durability concern. Do not claim that a failure after publication necessarily left the old file intact.
++An adversarial test without privileged access
+In a private scratch directory put a small executable script named copy in place of the producer. Give it the three lines below. Save your real binary elsewhere first.
+>#!/bin/sh|~|printf 'plausible data\\n'|~|exit 1
+This flawed producer sends a complete-looking line and reports failure. The counter can correctly measure those bytes. The parent must still reject the candidate. Save a known report before the run and compare it with cmp afterward. This case catches designs that inspect only the output length, only the consumer status or only whether the candidate exists.
+# Field index and references
++Find a concept by experiment
+Arguments 01, 02, 12. Arrays and byte counts 03, 04, 24. Atomic replacement 27. Buffering 09, 11, 19. Child status 11, 12, 16, 26. Clock selection 22. Descriptors 04, 05, 16. Directory streams 07. EOF 03, 14, 16, 17, 24. Error reporting 02, 04, 07, 10. File identity 06, 08. IPC 16, 23, 24. Job control 13, 14. Kernel events 18. Locking 20, 21. Memory mapping 19. Network byte order 25. Permissions 08. Signals 15. Sockets 23, 25. Supervisors 26. Threads 21. Positional reads 28. Alias flags 29. Nonblocking pipes 30. Broken pipes 31. FIFOs 32. Half-close 33. TCP 34. Pipeline status 35.
++Primary references
+Use the NetBSD 11.1 manual pages listed in each chapter. Type man 2 open to select a section. Section 1 covers commands, 2 system calls, 3 library interfaces, 4 devices and protocols, 7 conventions and 8 administration. man -k keyword searches a configured manual index. Start with man 2 intro and man 3 intro.
+NetBSD manual archive     https://man.netbsd.org/NetBSD-11.1/
+NetBSD Guide              https://www.netbsd.org/docs/guide/en/
+POSIX.1-2024              https://pubs.opengroup.org/onlinepubs/9799919799/
++Historical reading
+W. Richard Stevens, Advanced Programming in the UNIX Environment, Addison-Wesley, 1992. Read the discussions of file I/O, processes, signals and IPC alongside the experiments. The first edition compares historical systems. kqueue and the pthread material here are later developments. Follow local headers and manuals for implementation details.
+This is an independent course with original explanations, exercises and source. It does not contain Stevens's text. Programs assume small trusted classroom inputs, ordinary open standard descriptors and a private working directory. They illustrate individual contracts and are not hardened services.

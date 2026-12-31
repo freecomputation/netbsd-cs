@@ -1,0 +1,611 @@
+@copy.c
+#include <stdio.h>
+
+int main(void)
+{
+    int c;
+    while ((c = getchar()) != EOF)
+        if (putchar(c) == EOF)
+            return 1;
+    return ferror(stdin) || fflush(stdout) == EOF;
+}
+@cat.c
+#include <stdio.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <errno.h>
+
+static int transfer(int fd)
+{
+    char buf[8192];
+    ssize_t n, k, off;
+    for (;;) {
+        n = read(fd, buf, sizeof buf);
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n <= 0)
+            return n < 0 ? -1 : 0;
+        for (off = 0; off < n; off += k) {
+            do {
+                k = write(1, buf + off, n - off);
+            } while (k < 0 && errno == EINTR);
+            if (k == 0)
+                errno = EIO;
+            if (k <= 0)
+                return -2;
+        }
+    }
+}
+%
+int main(int argc, char **argv)
+{
+    int i, fd, r, bad = 0;
+    if (argc == 1) {
+        r = transfer(0);
+        if (r)
+            perror(r == -1 ? "stdin" : "stdout");
+        return r != 0;
+    }
+    for (i = 1; i < argc; ++i) {
+        fd = open(argv[i], O_RDONLY);
+        if (fd == -1) {
+            perror(argv[i]);
+            bad = 1;
+            continue;
+        }
+        r = transfer(fd);
+        if (r) {
+            perror(r == -1 ? argv[i] : "stdout");
+            bad = 1;
+        }
+        if (close(fd) == -1) {
+            perror(argv[i]);
+            bad = 1;
+        }
+        if (r == -2)
+            break;
+    }
+    return bad;
+}
+@ls.c
+#include <sys/stat.h>
+#include <dirent.h>
+#include <stdio.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <inttypes.h>
+
+static int show(int dir, const char *name)
+{
+    struct stat st;
+    char type;
+
+    if (fstatat(dir, name, &st,
+                AT_SYMLINK_NOFOLLOW) == -1) {
+        perror(name);
+        return 1;
+    }
+    type = S_ISDIR(st.st_mode) ? 'd' :
+           S_ISLNK(st.st_mode) ? 'l' :
+           S_ISREG(st.st_mode) ? '-' : '?';
+    printf("%c %04o %9jd  ", type,
+           (unsigned)(st.st_mode & 07777),
+           (intmax_t)st.st_size);
+    for (; *name; ++name)
+        putchar(*name >= ' ' && *name <= '~'
+                ? *name : '?');
+    putchar('\n');
+    return 0;
+}
+%
+int main(int argc, char **argv)
+{
+    const char *path = argc > 1 ? argv[1] : ".";
+    DIR *d = opendir(path);
+    struct dirent *e;
+    int bad = 0;
+
+    if (!d) {
+        perror(path);
+        return 1;
+    }
+    for (;;) {
+        errno = 0;
+        e = readdir(d);
+        if (!e)
+            break;
+        if (e->d_name[0] != '.')
+            bad |= show(dirfd(d), e->d_name);
+    }
+    if (errno) {
+        perror("readdir");
+        bad = 1;
+    }
+    if (closedir(d) == -1) {
+        perror(path);
+        bad = 1;
+    }
+    return bad;
+}
+@machine.c
+#include <sys/types.h>
+#include <sys/sysctl.h>
+#include <sys/utsname.h>
+#include <stdio.h>
+#include <unistd.h>
+#include <stdint.h>
+#include <inttypes.h>
+
+int main(void)
+{
+    struct utsname u;
+    uint64_t bytes;
+    size_t len = sizeof bytes;
+    long cpus = sysconf(_SC_NPROCESSORS_ONLN);
+    if (uname(&u) < 0) {
+        perror("uname");
+        return 1;
+    }
+    printf("%s %s on %s (%s)\n", u.sysname,
+           u.release, u.nodename, u.machine);
+    if (cpus > 0)
+        printf("%ld CPUs online\n", cpus);
+    if (sysctlbyname("hw.physmem64", &bytes,
+                     &len, NULL, 0) < 0) {
+        perror("hw.physmem64");
+        return 1;
+    }
+    if (len != sizeof bytes)
+        return 1;
+    printf("%ju MiB physical memory\n",
+           (uintmax_t)(bytes / 1048576));
+    return 0;
+}
+@calc.c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <math.h>
+
+static int step(double *acc, char *s)
+{
+    char op, *end;
+    double x, y = *acc;
+
+    s += strspn(s, " \t");
+    op = *s++;
+    if (!op || !strchr("=+-*/", op))
+        return 0;
+    errno = 0;
+    x = strtod(s, &end);
+    if (end == s || errno || !isfinite(x))
+        return 0;
+    if (end[strspn(end, " \t\r\n")] != '\0')
+        return 0;
+    switch (op) {
+    case '=': y = x; break;
+    case '+': y += x; break;
+    case '-': y -= x; break;
+    case '*': y *= x; break;
+    case '/':
+        if (x == 0)
+            return 0;
+        y /= x;
+        break;
+    }
+    if (!isfinite(y))
+        return 0;
+    *acc = y;
+    return 1;
+}
+%
+int main(void)
+{
+    char *line = NULL;
+    size_t cap = 0;
+    double acc = 0;
+    ssize_t n;
+
+    for (;;) {
+        printf("%.10g > ", acc);
+        fflush(stdout);
+        n = getline(&line, &cap, stdin);
+        if (n < 0)
+            break;
+        if (!strcmp(line, "q\n"))
+            break;
+        if (strlen(line) != (size_t)n ||
+            !step(&acc, line))
+            puts("bad operation");
+    }
+    free(line);
+    return ferror(stdin) != 0;
+}
+@edit.c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+enum { MAX = 1000 };
+static char *lines[MAX];
+static size_t used, cap;
+static char *input;
+
+static void insert(void)
+{
+    if (used == MAX) {
+        puts("full");
+        return;
+    }
+    if (getline(&input, &cap, stdin) < 0)
+        return;
+    char *p = strdup(input);
+    if (!p) {
+        perror("strdup");
+        return;
+    }
+    lines[used++] = p;
+}
+
+static void erase(void)
+{
+    if (used)
+        free(lines[--used]);
+}
+%
+static int save(const char *path)
+{
+    FILE *out = fopen(path, "wx");
+    if (!out) {
+        perror(path);
+        return 0;
+    }
+    int ok = 1;
+    for (size_t i = 0; i < used; i++)
+        if (fputs(lines[i], out) == EOF) {
+            ok = 0;
+            break;
+        }
+    if (fclose(out) == EOF)
+        ok = 0;
+    if (!ok)
+        puts("incomplete output; inspect file");
+    return ok;
+}
+
+static void printall(void)
+{
+    for (size_t i = 0; i < used; i++)
+        printf("%3zu  %s", i + 1, lines[i]);
+}
+%
+int main(int argc, char **argv)
+{
+    if (argc != 2) {
+        puts("usage: ./edit newfile");
+        return 1;
+    }
+    int status = 1;
+    for (;;) {
+        printf(": ");
+        fflush(stdout);
+        if (getline(&input, &cap, stdin) < 0)
+            break;
+        if (!strcmp(input, "a\n"))
+            insert();
+        else if (!strcmp(input, "p\n"))
+            printall();
+        else if (!strcmp(input, "d\n"))
+            erase();
+        else if (!strcmp(input, "w\n")) {
+            if (save(argv[1])) {
+                status = 0;
+                break;
+            }
+        } else if (!strcmp(input, "Q\n"))
+            break;
+        else
+            puts("a append, p print, d delete last,"
+                 " w save and exit, Q discard");
+    }
+    while (used)
+        erase();
+    free(input);
+    return status;
+}
+@shell.c
+#include <sys/wait.h>
+#include <signal.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <errno.h>
+
+static int split(char *s, char **v)
+{
+    int n = 0;
+    char *p = strtok(s, " \t\n");
+    while (p) {
+        if (n == 31)
+            return -1;
+        v[n++] = p;
+        p = strtok(NULL, " \t\n");
+    }
+    v[n] = NULL;
+    return n;
+}
+%
+static void run(char **v)
+{
+    int status;
+    pid_t child = fork();
+    if (child == -1) {
+        perror("fork");
+        return;
+    }
+    if (child == 0) {
+        signal(SIGINT, SIG_DFL);
+        execvp(v[0], v);
+        perror(v[0]);
+        _exit(127);
+    }
+    while (waitpid(child, &status, 0) < 0) {
+        if (errno != EINTR) {
+            perror("waitpid");
+            return;
+        }
+    }
+    if (WIFSIGNALED(status))
+        printf("signal %d\n", WTERMSIG(status));
+    if (WIFEXITED(status) && WEXITSTATUS(status))
+        printf("exit %d\n", WEXITSTATUS(status));
+}
+%
+int main(void)
+{
+    char *v[32], *line = NULL;
+    size_t cap = 0;
+    signal(SIGINT, SIG_IGN);
+    for (;;) {
+        printf("small$ ");
+        fflush(stdout);
+        if (getline(&line, &cap, stdin) < 0)
+            break;
+        int n = split(line, v);
+        if (n < 0) {
+            puts("too many words");
+            continue;
+        }
+        if (!n)
+            continue;
+        if (!strcmp(v[0], "exit"))
+            break;
+        if (!strcmp(v[0], "cd")) {
+            if (n != 2)
+                puts("usage: cd directory");
+            else if (chdir(v[1]) == -1)
+                perror(v[1]);
+        } else
+            run(v);
+    }
+    free(line);
+    return 0;
+}
+@watch.c
+#include <sys/param.h>
+#include <sys/sysctl.h>
+#include <stdio.h>
+#include <kvm.h>
+#include <limits.h>
+#include <unistd.h>
+#include <string.h>
+
+static int snapshot(kvm_t *kd)
+{
+    struct kinfo_proc2 *p;
+    int count;
+
+    p = kvm_getproc2(kd, KERN_PROC_ALL, 0,
+                     sizeof *p, &count);
+    if (!p) {
+        fprintf(stderr, "%s\n", kvm_geterr(kd));
+        return 1;
+    }
+    if (isatty(1))
+        printf("\033[H\033[2J");
+    printf("%d records\n   PID   PPID  COMMAND\n",
+           count);
+    for (int i = 0; i < count && i < 18; ++i) {
+        printf("%6d %6d  ", (int)p[i].p_pid,
+               (int)p[i].p_ppid);
+        const char *s = p[i].p_comm;
+        for (size_t j = 0;
+             j < sizeof p[i].p_comm && s[j]; j++)
+            putchar(s[j] >= 32 && s[j] <= 126
+                    ? s[j] : '?');
+        putchar('\n');
+    }
+    fflush(stdout);
+    return 0;
+}
+%
+int main(int argc, char **argv)
+{
+    char error[_POSIX2_LINE_MAX];
+    kvm_t *kd = kvm_openfiles(NULL, NULL, NULL,
+                              KVM_NO_FILES, error);
+    if (!kd) {
+        fprintf(stderr, "%s\n", error);
+        return 1;
+    }
+    int once = argc > 1 && !strcmp(argv[1], "-1");
+    int bad;
+    for (;;) {
+        bad = snapshot(kd);
+        if (bad || once)
+            break;
+        sleep(2);
+    }
+    kvm_close(kd);
+    return bad;
+}
+@dot.c
+#include <X11/Xlib.h>
+#include <X11/keysym.h>
+#include <stdio.h>
+
+int main(void)
+{
+    Display *d = XOpenDisplay(NULL);
+    if (!d) {
+        fputs("no display\n", stderr);
+        return 1;
+    }
+    int s = DefaultScreen(d);
+    Window w = XCreateSimpleWindow(d,
+        RootWindow(d, s), 20, 20, 420, 260, 1,
+        BlackPixel(d, s), WhitePixel(d, s));
+    XStoreName(d, w, "Ink");
+    XSelectInput(d, w, ExposureMask |
+                 ButtonPressMask | KeyPressMask);
+    Atom quit = XInternAtom(d, "WM_DELETE_WINDOW",
+                            False);
+    XSetWMProtocols(d, w, &quit, 1);
+    XMapWindow(d, w);
+    int x = 80, y = 80;
+    XEvent e;
+%
+    for (;;) {
+        XNextEvent(d, &e);
+        if (e.type == KeyPress &&
+            XLookupKeysym(&e.xkey, 0) == XK_q)
+            break;
+        if (e.type == ClientMessage &&
+            (Atom)e.xclient.data.l[0] == quit)
+            break;
+        if (e.type == ButtonPress) {
+            x = e.xbutton.x;
+            y = e.xbutton.y;
+            XClearArea(d, w, 0, 0, 0, 0, True);
+        }
+        if (e.type == Expose && !e.xexpose.count)
+            XFillArc(d, w, DefaultGC(d, s),
+                     x - 9, y - 9, 18, 18,
+                     0, 360 * 64);
+    }
+    XDestroyWindow(d, w);
+    XCloseDisplay(d);
+    return 0;
+}
+@tile.c
+#include <X11/Xlib.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static Display *d;
+static Window root;
+
+static void arrange(void)
+{
+    Window r, parent, *list = NULL;
+    unsigned n, count = 0;
+    if (!XQueryTree(d, root, &r, &parent,
+                    &list, &n))
+        return;
+    for (unsigned i = 0; i < n; ++i) {
+        XWindowAttributes a;
+        if (XGetWindowAttributes(d, list[i], &a)
+            && a.class == InputOutput
+            && a.map_state == IsViewable
+            && !a.override_redirect)
+            list[count++] = list[i];
+    }
+%
+    int s = DefaultScreen(d);
+    unsigned width = DisplayWidth(d, s);
+    unsigned height = DisplayHeight(d, s);
+    for (unsigned i = 0; i < count; ++i) {
+        unsigned left = i * width / count;
+        unsigned right = (i + 1) * width / count;
+        XSetWindowBorderWidth(d, list[i], 0);
+        XMoveResizeWindow(d, list[i], left, 0,
+            right > left ? right - left : 1, height);
+    }
+    if (list)
+        XFree(list);
+}
+
+static int onerror(Display *display, XErrorEvent *e)
+{
+    (void)display;
+    if (e->error_code == BadWindow)
+        return 0;
+    fprintf(stderr, "X error %d, request %d\n",
+            e->error_code, e->request_code);
+    exit(1);
+}
+%
+int main(void)
+{
+    const char *name = getenv("DISPLAY");
+    if (!name || strcmp(name, ":77") != 0) {
+        fputs("use a private X server on :77\n",
+              stderr);
+        return 1;
+    }
+    d = XOpenDisplay(name);
+    if (!d)
+        return 1;
+    XSetErrorHandler(onerror);
+    root = DefaultRootWindow(d);
+    XSelectInput(d, root, SubstructureRedirectMask
+                 | SubstructureNotifyMask);
+    XSync(d, False);
+    arrange();
+    for (;;) {
+        XEvent e;
+        XNextEvent(d, &e);
+        switch (e.type) {
+        case MapRequest:
+            XMapWindow(d, e.xmaprequest.window);
+            break;
+        case MapNotify:
+        case UnmapNotify:
+        case DestroyNotify:
+        case ConfigureRequest:
+            arrange();
+            break;
+        }
+    }
+}
+@bell/bell.c
+#include <sys/param.h>
+#include <sys/module.h>
+#include <sys/systm.h>
+#include <sys/errno.h>
+
+MODULE(MODULE_CLASS_MISC, bell, NULL);
+
+static int
+bell_modcmd(modcmd_t cmd, void *arg)
+{
+    (void)arg;
+    switch (cmd) {
+    case MODULE_CMD_INIT:
+        printf("bell: arrived\n");
+        return 0;
+    case MODULE_CMD_FINI:
+        printf("bell: leaving\n");
+        return 0;
+    default:
+        return ENOTTY;
+    }
+}
+@bell/Makefile
+KMOD= bell
+SRCS= bell.c
+.include <bsd.kmodule.mk>

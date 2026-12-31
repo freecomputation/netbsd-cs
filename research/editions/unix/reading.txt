@@ -1,0 +1,35 @@
+hello|argv[i] becomes a string argument to printf. Explain the difference between a pointer to an empty string and the null pointer terminating the argument array.
+number|the end pointer is written indirectly. Draw the characters of 12M followed by the zero byte. Mark the first byte skipped by the numeric conversion.
+count|the byte counter bounds both counters. Construct one input that increments both at every iteration and one that never increments lines.
+copy|the starting address advances while the remaining length decreases. For a positive partial write, prove their sum still marks the end of the original block.
+offset|the two descriptions diverge. Replace the second lseek argument in the first seek with 2 and identify which test assertion must change.
+identity|the program inspects type bits and permission bits separately. The display omits the special set-ID and sticky bits. Consult stat(2) before expanding it.
+entries|the lifetime of the current entry ends for practical purposes. A list of borrowed d_name pointers may appear to work on a small test. Explain why it is unreliable.
+private|the name reservation occurs. The program is short lived and exits on failure. A reusable function would need to restore the old mask on every path.
+buffer|one branch avoids normal cleanup. Compare a ktrace of both invocations. A library call and a kernel write are different observations.
+limits|a negative value is disambiguated. Move a second library call between pathconf and the test in a thought experiment. Which evidence might it destroy?
+child|processes diverge. Mark which variables were present before fork and draw the two separate assignments to the return value p.
+launch|the command argument becomes the new argv[0]. Count the words visible to /bin/echo after ./launch /bin/echo a b.
+session|the descriptor is tested. An interactive shell without job control may place jobs in the same group. Compare observed IDs before drawing conclusions.
+tty|the bit masks test three independent properties. Use bitwise AND to isolate one flag. Logical AND would merely test whether the entire word was nonzero.
+signal|the signal becomes pending. The flag set passed to sigwait describes the events this thread is prepared to consume.
+relay|the final write reference in the parent vanishes. Identify the one descriptor that must survive exec.
+ready|poll reports a condition and read establishes the result. Preserve that distinction when converting this example to handle several clients.
+events|the handler retrieves a record. Add a check that ev.ident equals the descriptor registered. For multiple filters also inspect the filter value.
+mapping|the stream is positioned after a mapped write. Trace how three bytes travel from the library buffer to a file and back into the program.
+lock|the process holding the lock waits. Reverse the lock and fork order on paper. Without further synchronization, which process would win?
+threads|the shared counter is protected. Locate the first point at which the main thread knows there are no outstanding updates.
+clock|the nanosecond difference can be negative. Explain why using an unsigned type for the subtraction could turn a short wait into a vast one.
+local|the length includes the terminating byte. Replace sizeof msg with strlen(msg) in only the send expression. Identify the next check that fails.
+frame|a zero-length record is accepted. Distinguish a valid empty record from the absence of any record using two one-line shell commands.
+loop|the kernel supplies a port. The descriptor b uses an implicit local binding when sending. Which socket owns the port printed here?
+supervise|the policy turns status 75 into a delay. Determine how many total forks can occur and how long the policy itself deliberately sleeps.
+journal|a visible name changes. Identify every earlier return that can leave an old report in place. Then consider a disk error first reported at close.
+position|the sequential cursor is deliberately set. Circle the only ordinary read. Explain why the buffer peek need not contain a string terminator for the two %c conversions.
+flags|two getters operate on the same descriptor. Identify where each flag actually lives. Predict the output if the last queries use p[0] instead of other.
+empty|a failed read counts as a successful observation. The short-circuit test inspects errno only if read has actually reported failure.
+broken|the process chooses a signal disposition. Distinguish detecting the expected error from successfully sending a message.
+fifo|the channel loses its last name. Draw the two surviving references. Compare the lifetime with the hard-link experiment and the separate question of whether data persists.
+half|the request side reaches EOF. Follow the response byte back over the same socket pair. Which endpoint remains eligible to write?
+tcp|accept returns the connected peer. Draw a separate line for the listening descriptor. Identify what survives its close.
+pipeline|the parent gives up its last writer. Check the order of both waits. Explain why combining the calls with short-circuit OR could skip reaping one child.
