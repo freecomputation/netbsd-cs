@@ -4,7 +4,7 @@ root=Path('unix')
 src=root/'src'
 src.mkdir(parents=True, exist_ok=True)
 code=dict(re.findall(r'^## ([\w.]+)\n\n\x60{3}\w*\n(.*?)^\x60{3}', Path('listings.md').read_text(),re.M|re.S))
-assert len(code)==29
+assert len(code)==37
 for name,body in code.items(): (src/name).write_text(body)
 if '--source' in sys.argv: sys.exit()
 from reportlab.pdfgen.canvas import Canvas
@@ -62,14 +62,14 @@ def finish():
     assert y>=34,(c.getPageNumber(),y)
     c.showPage()
 rect(0,0,612,792,ink)
-put(53,724,'NETBSD-CS     /     FIELD EDITION  01','M',12,white)
+put(53,724,'NETBSD-CS     /     FIELD EDITION  02','M',12,white)
 rect(52,682,502,3,'#f0aa6f')
 put(48,556,'UNIX','B',92,white)
 put(52,490,'at the Terminal','R',51,white)
 put(55,427,'Systems programming in C on NetBSD 11.1','R',20,'#96e6cd')
 for i,s in enumerate(["$ printf 'X\\nY\\n' | ./count",'4 bytes, 2 newlines','$ echo $?','0']):
     put(56,315-i*28,s,'M',14,'#f0aa6f' if i%2==0 else white)
-put(55,74,'27 EXPERIMENTS     /     3 PRACTICAL EXAMS     /     1 CAPSTONE','M',11,white)
+put(55,74,'35 EXPERIMENTS     /     4 PRACTICAL EXAMS     /     2 PROJECTS','M',11,white)
 c.showPage()
 seen_notes=dict(line.split("|",1) for line in Path("reading.txt").read_text().splitlines())
 chapters=[]
@@ -82,19 +82,25 @@ extras=[]
 for part in Path('notes.txt').read_text().strip().split('\n# '):
     h,*s=part.lstrip('# ').splitlines()
     extras.append((h,s))
-out=[book,'Systems programming in C on NetBSD 11.1','NetBSD-CS   /   Field edition 01','','CONTENTS']
+out=[book,'Systems programming in C on NetBSD 11.1','NetBSD-CS   /   Field edition 02','','CONTENTS']
 def emit(s): out.extend(textwrap.wrap(s,74,break_on_hyphens=False)+[''])
-page('Field edition 01   /   NetBSD 11.1 amd64','Contents')
-for i,(_,h,*_) in enumerate(chapters,1):
-    put(53,y,'%02d'%i,'M',10,red);put(86,y,h,'R',10.7)
-    put(524,y,str(2+len(extras[:2])+2*i-1),'M',10,sea)
-    c.linkRect('',str(3+2*i),(50,y-4,550,y+10),relative=0,thickness=0)
-    out.append('%02d  %s'%(i,h))
-    y-=17
-y-=6
-for s in ('03   First session and C survival guide','59   Practical exams and worked solutions','65   Lab answers, troubleshooting and index'):
-    put(53,y,s,'B',10,sea);y-=18
-finish()
+assert len(chapters)==35
+for first,stop,title2 in [(1,19,'Foundations'),(19,36,'Systems in concert')]:
+    page('Field edition 02   /   Contents',title2)
+    for i in range(first,stop):
+        h=chapters[i-1][1]
+        put(53,y,'%02d'%i,'M',11,red);put(86,y,h,'R',11)
+        put(524,y,str(4+2*i),'M',11,sea)
+        c.linkRect('',str(4+2*i),(50,y-4,550,y+10),relative=0,thickness=0)
+        out.append('%02d  %s'%(i,h))
+        y-=25
+    y-=10
+    links=[(4,'First session'),(5,'Reading C'),(76,'Practical exams and solutions')] if first==1 else [(83,'Practical IV solution'),(84,'Lab answers'),(91,'Report project'),(94,'Pipeline project')]
+    for n,s in links:
+        put(53,y,'%02d   %s'%(n,s),'B',10,sea)
+        c.linkRect('',str(n),(50,y-4,550,y+10),relative=0,thickness=0)
+        y-=20
+    finish()
 def note(h,body):
     page('Desk reference   /   NetBSD 11.1',h)
     out.extend(['',h.upper(),''])
@@ -125,14 +131,14 @@ for i,(key,h,man,prose,cmd,seen,q,a) in enumerate(chapters,1):
     para('Find the line where '+seen_notes[key],10.5)
     emit('Read the listing. Find the line where '+seen_notes[key])
     finish()
-for item in extras[2:8]:note(*item)
-for j in range(0,27,5):
-    page('Self-assessment   /   Compare after trying','Lab answers %02d through %02d'%(j+1,min(j+5,27)))
-    out.extend(['','LAB ANSWERS %02d THROUGH %02d'%(j+1,min(j+5,27)),''])
+for item in extras[2:10]:note(*item)
+for j in range(0,35,5):
+    page('Self-assessment   /   Compare after trying','Lab answers %02d through %02d'%(j+1,min(j+5,35)))
+    out.extend(['','LAB ANSWERS %02d THROUGH %02d'%(j+1,min(j+5,35)),''])
     for i,(key,h,man,prose,cmd,seen,q,a) in enumerate(chapters[j:j+5],j+1):
         sub('%02d   %s'%(i,h));para(a,10.6);emit('%02d   %s'%(i,a))
     finish()
-for item in extras[8:]:note(*item)
+for item in extras[10:]:note(*item)
 c.save()
 (root/'UNIX.txt').write_text('\n'.join(out)+'\n')
 print('pages',c.getPageNumber()-1,'words',len(' '.join(out).split()))
