@@ -6,7 +6,7 @@ Run python3 build.py to extract these, or use the release archive.
 
 ```
 CFLAGS=-g -O0 -Wall -Wextra -std=c99
-LABS=hello number count copy offset identity entries private buffer limits child launch session tty relay signal ready local mapping threads lock loop clock frame supervise journal
+LABS=hello number count copy offset identity entries private buffer limits child launch session tty relay signal ready local mapping threads lock loop clock frame supervise journal position flags empty broken fifo half tcp pipeline
 all: $(LABS)
 threads: threads.c
 	$(CC) $(CFLAGS) -pthread -o threads threads.c
@@ -16,6 +16,29 @@ check: all
 	sh check.sh
 clean:
 	rm -f $(LABS) events
+```
+
+## broken.c
+
+```c
+#define _POSIX_C_SOURCE 200809L
+#include <signal.h>
+#include <errno.h>
+#include <unistd.h>
+#include <stdio.h>
+int main(void)
+{
+    struct sigaction action = {0};
+    action.sa_handler = SIG_IGN;
+    sigemptyset(&action.sa_mask);
+    if (sigaction(SIGPIPE, &action, NULL)) return 1;
+    int p[2];
+    if (pipe(p) || close(p[0])) return 1;
+    ssize_t n = write(p[1], "x", 1);
+    if (n != -1 || errno != EPIPE) return 1;
+    puts("no readers");
+    return close(p[1]) != 0;
+}
 ```
 
 ## buffer.c
@@ -89,6 +112,21 @@ if [ "$(uname -s)" = NetBSD ]; then
     test -s "$t/log"
 fi
 if [ "${SKIP_LOOP:-0}" != 1 ]; then ./loop; fi
+test "$(./position)" = 'peek ef, next b'
+test "$(./flags)" = 'alias cloexec=0 nonblock=1'
+./empty
+test "$(./broken)" = 'no readers'
+test "$(./fifo)" = 'after unlink F'
+test "$(./half)" = 'reply !'
+if [ "${SKIP_LOOP:-0}" != 1 ]; then ./tcp; fi
+dd if=/dev/zero of="$t/large" bs=65536 count=32 2>/dev/null
+test "$(./pipeline <"$t/large")" = '2097152 bytes, 0 newlines'
+test "$(printf 'a\nb\n' | ./pipeline)" = '4 bytes, 2 newlines'
+test "$(./pipeline </dev/null)" = '0 bytes, 0 newlines'
+mkdir "$t/absent"
+cp pipeline count "$t/absent/"
+(cd "$t/absent" && reject ./pipeline </dev/null > /dev/null)
+echo "Advanced checks passed."
 cd "$t"
 printf 'X\nY' | "$root/journal"
 printf 'bytes=3\nlines=1\n' >want
@@ -192,6 +230,34 @@ int main(void)
 }
 ```
 
+## empty.c
+
+```c
+#define _POSIX_C_SOURCE 200809L
+#include <stdio.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <errno.h>
+int main(void)
+{
+    int p[2];
+    char byte;
+    if (pipe(p)) return 1;
+    int s = fcntl(p[0], F_GETFL);
+    if (s < 0 || fcntl(p[0], F_SETFL, s | O_NONBLOCK) < 0)
+        return 1;
+    if (read(p[0], &byte, 1) != -1 || errno != EAGAIN)
+        return 1;
+    puts("temporarily empty");
+    if (write(p[1], "x", 1) != 1 || close(p[1])) return 1;
+    if (read(p[0], &byte, 1) != 1) return 1;
+    printf("last byte %c\n", byte);
+    if (read(p[0], &byte, 1) != 0) return 1;
+    puts("end of input");
+    return close(p[0]) != 0;
+}
+```
+
 ## entries.c
 
 ```c
@@ -252,6 +318,63 @@ int main(void)
 }
 ```
 
+## fifo.c
+
+```c
+#define _POSIX_C_SOURCE 200809L
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+int main(void)
+{
+    char dir[] = "/tmp/channel.XXXXXX";
+    if (!mkdtemp(dir)) return 1;
+    char name[64];
+    snprintf(name, sizeof name, "%s/data", dir);
+    if (mkfifo(name, 0600)) { rmdir(dir); return 1; }
+    int r = open(name, O_RDONLY | O_NONBLOCK);
+    int w = open(name, O_WRONLY | O_NONBLOCK);
+    int bad = unlink(name) || r < 0 || w < 0;
+    char c;
+    if (!bad && write(w, "F", 1) == 1 && read(r, &c, 1) == 1)
+        printf("after unlink %c\n", c);
+    else bad = 1;
+    if (r >= 0) close(r);
+    if (w >= 0) close(w);
+    return rmdir(dir) != 0 || bad;
+}
+```
+
+## flags.c
+
+```c
+#define _POSIX_C_SOURCE 200809L
+#include <stdio.h>
+#include <fcntl.h>
+#include <unistd.h>
+int main(void)
+{
+    int p[2];
+    if (pipe(p)) return 1;
+    int other = dup(p[0]);
+    if (other < 0) return 1;
+    int d = fcntl(p[0], F_GETFD);
+    int s = fcntl(p[0], F_GETFL);
+    if (d < 0 || s < 0) return 1;
+    if (fcntl(p[0], F_SETFD, d | FD_CLOEXEC) < 0 ||
+        fcntl(p[0], F_SETFL, s | O_NONBLOCK) < 0) return 1;
+    int a = fcntl(other, F_GETFD);
+    int b = fcntl(other, F_GETFL);
+    if (a < 0 || b < 0) return 1;
+    printf("alias cloexec=%d nonblock=%d\n",
+           !!(a & FD_CLOEXEC), !!(b & O_NONBLOCK));
+    close(other); close(p[0]); close(p[1]);
+    return 0;
+}
+```
+
 ## frame.c
 
 ```c
@@ -272,6 +395,32 @@ int main(void)
         putchar('\n');
     }
     return ferror(stdin) || ferror(stdout) || fflush(stdout);
+}
+```
+
+## half.c
+
+```c
+#define _POSIX_C_SOURCE 200809L
+#include <sys/socket.h>
+#include <unistd.h>
+#include <stdio.h>
+int main(void)
+{
+    int s[2];
+    char c;
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, s)) return 1;
+    alarm(4);
+    if (write(s[0], "?", 1) != 1 ||
+        shutdown(s[0], SHUT_WR)) return 1;
+    if (read(s[1], &c, 1) != 1 || c != '?') return 1;
+    if (read(s[1], &c, 1) != 0) return 1;
+    if (write(s[1], "!", 1) != 1) return 1;
+    if (read(s[0], &c, 1) != 1) return 1;
+    alarm(0);
+    printf("reply %c\n", c);
+    close(s[0]); close(s[1]);
+    return 0;
 }
 ```
 
@@ -568,6 +717,71 @@ int main(void) {
 }
 ```
 
+## pipeline.c
+
+```c
+#define _POSIX_C_SOURCE 200809L
+#include <sys/wait.h>
+#include <unistd.h>
+#include <stdio.h>
+#include <errno.h>
+
+static int failed(pid_t pid)
+{
+    int s;
+    while (waitpid(pid, &s, 0) < 0)
+        if (errno != EINTR) return 1;
+    return !WIFEXITED(s) || WEXITSTATUS(s) != 0;
+}
+
+int main(void)
+{
+    int p[2];
+    if (pipe(p)) return 1;
+    pid_t a = fork();
+    if (a < 0) return 1;
+    if (!a) {
+        if (dup2(p[1], 1) < 0) _exit(126);
+        close(p[0]); close(p[1]);
+        execl("./copy", "copy", (char *)NULL);
+        _exit(127);
+    }
+    pid_t b = fork();
+    if (!b) {
+        if (dup2(p[0], 0) < 0) _exit(126);
+        close(p[0]); close(p[1]);
+        execl("./count", "count", (char *)NULL);
+        _exit(127);
+    }
+    close(p[0]); close(p[1]);
+    int bad = failed(a);
+    if (b < 0) return 1;
+    int other = failed(b);
+    return bad || other;
+}
+```
+
+## position.c
+
+```c
+#define _POSIX_C_SOURCE 200809L
+#include <stdio.h>
+#include <unistd.h>
+int main(void)
+{
+    FILE *tmp = tmpfile();
+    if (!tmp) return 1;
+    int fd = fileno(tmp);
+    if (write(fd, "abcdef", 6) != 6) return 1;
+    if (lseek(fd, 1, SEEK_SET) != 1) return 1;
+    char peek[2], next;
+    if (pread(fd, peek, 2, 4) != 2) return 1;
+    if (read(fd, &next, 1) != 1) return 1;
+    printf("peek %c%c, next %c\n", peek[0], peek[1], next);
+    return fclose(tmp) != 0;
+}
+```
+
 ## private.c
 
 ```c
@@ -736,6 +950,42 @@ int main(int argc, char **argv)
         if (attempt < 3) sleep(1);
     }
     return 75;
+}
+```
+
+## tcp.c
+
+```c
+#define _POSIX_C_SOURCE 200809L
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+#include <stdio.h>
+int main(void)
+{
+    int listener = socket(AF_INET, SOCK_STREAM, 0);
+    int client = socket(AF_INET, SOCK_STREAM, 0);
+    if (listener < 0 || client < 0) return 1;
+    struct sockaddr_in a = {0};
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    struct sockaddr *sa = (struct sockaddr *)&a;
+    socklen_t len = sizeof a;
+    alarm(5);
+    if (bind(listener, sa, len) || listen(listener, 1) ||
+        getsockname(listener, sa, &len) ||
+        connect(client, sa, len)) { perror("setup"); return 1; }
+    int peer = accept(listener, NULL, NULL);
+    if (peer < 0) return 1;
+    close(listener);
+    char c;
+    if (write(client, "T", 1) != 1 ||
+        read(peer, &c, 1) != 1 || c != 'T') return 1;
+    alarm(0);
+    printf("received %c after listener closed\n", c);
+    close(client); close(peer);
+    return 0;
 }
 ```
 
