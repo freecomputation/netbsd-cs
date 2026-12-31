@@ -1,0 +1,113 @@
+name: APUE offline tools
+on:
+  push:
+    branches: [release/elitedesk-apue-11.1]
+    paths: ['.github/workflows/apue-offline.yml', 'apue-usb/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: apue-packages
+          github-token: ${{ github.token }}
+          run-id: 52901923855
+      - name: Stage the local repository and current advisories
+        run: |
+          set -eu
+          tar xf cache.tar
+          rm cache.tar
+          mv cache apue
+          sh apue-usb/material.sh apue
+          cp apue-usb/update.sh apue/
+          echo "11.1-r${GITHUB_RUN_NUMBER}" >apue/version.txt
+          echo "Source $GITHUB_SHA, package run 52901923855 at 794f1e83c24b00bd7d874e9bdc0dff164398f47c" >apue/snapshot.txt
+          date -u >>apue/snapshot.txt
+          curl -fsSL --proto '=https' --retry 3 https://cdn.NetBSD.org/pub/NetBSD/packages/vulns/pkg-vulnerabilities.gz | gzip -dc >apue/pkg-vulnerabilities
+          test -s apue/pkg-vulnerabilities
+          curl -fsSL --proto '=https' --retry 3 https://ftp.netbsd.org/pub/NetBSD/security/advisories/ >apue/docs/base-advisories.html
+          grep -qi NetBSD-SA apue/docs/base-advisories.html
+          wc -l apue/packages.lock
+          cat apue/requested.txt
+      - uses: vmactions/netbsd-vm@5957cf330aef2e6ddc63c604364c99ce2e02b91d
+        with:
+          release: '11.1'
+          arch: x86_64
+          mem: '4096'
+          cpu: '3'
+          copyback: true
+          run: |
+            set -eu
+            sh build/prepare-vm.sh
+            cd apue
+            export LC_ALL=C PATH=/usr/bin:/usr/sbin:/bin:/sbin:/usr/pkg/bin:/usr/pkg/sbin
+            find . -type f | sort >/tmp/kit-list
+            while read -r f; do cksum -a SHA512 "$f"; done </tmp/kit-list > SHA512
+            cp start.sh /tmp/kit-start
+            echo changed >>start.sh
+            if sh update.sh plan; then exit 1; fi
+            cp /tmp/kit-start start.sh
+            mkdir -p /root
+            echo 'TWM-preserve' >/tmp/expected-twm
+            test -f /root/.twmrc || cp /tmp/expected-twm /root/.twmrc
+            cp /root/.twmrc /tmp/before-twm
+            export http_proxy=http://127.0.0.1:1 https_proxy=http://127.0.0.1:1 ftp_proxy=http://127.0.0.1:1
+            sh update.sh plan
+            echo yes | sh update.sh install
+            sh update.sh install </dev/null
+            sh update.sh check
+            sh update.sh audit
+            cmp /root/.twmrc /tmp/before-twm
+            git --version
+            gmake --version
+            gdb --version
+            emacs --batch -Q --eval '(message "Emacs works")'
+            tmux -V
+            python3.13 --version
+            pkg-config --modversion libevent sqlite3
+            useradd -m apuetest
+            target=apue-$(cat version.txt)
+            su - apuetest -c "sh /usr/local/share/$target/start.sh"
+            su - apuetest -c "cd $target/labs && make clean && /usr/pkg/bin/gmake check && ktrace -i ./relay && kdump | head"
+            cd ..
+            mkdir dist
+            tar czf dist/apue.tgz apue
+      - name: Validate transport archive
+        run: |
+          cd dist
+          test "$(stat -c %s apue.tgz)" -lt 2147483648
+          tar tzf apue.tgz >../contents
+          grep -Fx apue/update.sh ../contents
+          sha512sum apue.tgz | tee SHA512
+          cp ../apue/{README.txt,packages.lock,snapshot.txt} .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apue-offline
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/release/elitedesk-apue-11.1'
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: apue-offline
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha512sum -c SHA512
+          tag=apue-offline-11.1-r${GITHUB_RUN_NUMBER}
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "NetBSD 11.1 amd64 · Offline UNIX development tools r$GITHUB_RUN_NUMBER" --notes-file README.txt apue.tgz SHA512 README.txt packages.lock snapshot.txt
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,url --jq '.url, (.assets[] | [.name,.size,.digest] | @tsv)'
