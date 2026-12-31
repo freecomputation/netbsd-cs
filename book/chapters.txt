@@ -259,3 +259,76 @@ cd ..
 @Expect bytes=3 and lines=1 on separate lines. A reader that opened the old report before replacement can still read the old object.
 @Explain why a signal before rename can leave a temporary file and yet preserve the last published report. What would you change for two writers?
 @The temporary name is separate until rename succeeds. Abrupt termination can skip unlink. Serialize cooperating writers with a stable separate lock file. Locking the replaced inode would allow a new opener to lock a different object.
+# position|Reading without moving the cursor|read(2)  lseek(2)  fileno(3)
+A log analyzer is reading an event stream one byte at a time. A second part of the program needs two bytes from a header at a known location. It could save the current offset, seek, read, then restore the position. Between those operations a different user of the same open description might have moved it. Restoring the old value could erase real progress.
+pread supplies an explicit position for one read. Think of two separate questions. Where does the sequential reader expect to resume? Which bytes does this particular request need? The experiment sets the first answer to one and supplies four for the second. Positions start at zero. In abcdef, those positions point to b and e.
+A position-specific operation can still return a short count. A robust header reader must advance both the destination pointer and the explicit offset by the count received. It must also decide what to do if the file ends in the middle of a record. This example knows the size because it created the file.
+@make position
+./position
+@Expect peek ef, next b. The ordinary read starts at position one. Change the explicit offset to three and predict which of the three printed letters will change.
+@Replace pread with lseek to four followed by a two-byte read. What happens to the last one-byte request? Would dup before the seek save the original position?
+@The two-byte read leaves the cursor at six. The last read returns zero, so the program exits with status one. A duplicate shares the offset. A separate open or pread avoids moving the sequential reader.
+# flags|Which flags follow a duplicate?|fcntl(2)  dup(2)  execve(2)
+A descriptor has more than one place to store state. Imagine a child process inheriting a duplicate you thought was marked close-on-exec. Or imagine a library making its private alias nonblocking, only for a different reader to start seeing EAGAIN. Both surprises come from attaching a setting to the wrong layer.
+F_GETFD and F_SETFD work on the descriptor entry itself. FD_CLOEXEC controls whether that entry survives a successful exec. F_GETFL and F_SETFL operate on file status flags in the shared open description. O_NONBLOCK belongs there. Either alias can observe the change.
+Read the current flags before setting new ones. Bitwise OR adds a bit without deliberately clearing independent bits. The sequence is still a read followed by a write, so coordinate concurrent updates. The double exclamation marks in the print call turn any nonzero bit mask into the integer one.
+@./flags
+./empty
+@The duplicate prints cloexec=0 nonblock=1. The second program is a new process with a new pipe. No flag was installed permanently on the machine.
+@Suppose a child must pass exactly one of two aliases through exec. Which setting must be applied to which descriptor? Will that solve unwanted nonblocking behavior too?
+@Set FD_CLOEXEC on the alias to discard, and ensure it is clear on the one to retain. The retained alias still sees O_NONBLOCK. Changing that shared status can also affect the parent.
+# empty|Three outcomes from one read|read(2)  fcntl(2)  pipe(2)
+A zero on a positive-length pipe read and an EAGAIN error both leave the caller without a new byte. The distinction is what the caller should do next. EAGAIN means the operation would have waited. When a writer still exists the caller can return to a readiness loop and wait for a later change.
+Trace three observations in this program. At first the pipe has an open writer and no bytes. Later the writer deposits one byte and closes. The next read sees the buffered byte even though the writer is gone. Only the last read sees an empty pipe with no remaining writer.
+Test the return value before looking at errno. After the successful read the library is free to leave the old EAGAIN value alone. A stale value can make a program discard real data if it checks errno on every iteration without first identifying a failed call.
+@./empty
+./ready
+@Compare temporarily empty, last byte x and end of input with the poll experiment. One program learns by attempting a read. The other asks for a readiness indication first.
+@Move the close of the writer until after the final read. Which check fails? Explain why a tight retry loop would be a poor repair.
+@The final read returns minus one and sets EAGAIN. The code expected zero. A tight loop would consume CPU and the same thread would never perform the delayed close. Fix ownership before adding retries.
+# broken|The reader left first|sigaction(2)  write(2)  pipe(2)
+A producer is copying a large file into a filter. The filter finds its first match, closes its input and exits successfully. The producer still has output left. When the pipe has no remaining read references, its next write can generate SIGPIPE. With the default action the producer can terminate before it ever prints a diagnostic.
+This program ignores SIGPIPE in its own process to make the error path observable. The write then reports failure with EPIPE. A command that processes many independent destinations might close just the failed one. A one-output filter might report the failure to its caller and exit.
+Ignored dispositions can survive exec. A launcher that changes SIGPIPE handling for itself may need to restore the default in children. Choose an explicit policy for the entire pipeline. A successful early stop is useful for a search but would be a serious failure in an archival copy.
+@./broken
+echo $?
+@Expect no readers and zero status. Here zero means that the expected failure was observed. The program never delivered its byte.
+@Keep a duplicate of the read end open while closing the original. What should happen to the first one-byte write on an empty pipe?
+@The duplicate keeps a reader present. The write can enqueue the byte. No process needs to be actively reading at that moment. The test now returns one because it expected EPIPE.
+# fifo|An endpoint outlives its name|mkfifo(2)  open(2)  unlink(2)
+A pipe normally reaches another process through inheritance. A FIFO gives processes a place in the filesystem where they can meet. The name is a way to obtain an endpoint. The bytes flow through kernel pipe storage and are not retained in a regular file for later reading.
+Opening both ends in one thread creates a startup puzzle. A blocking read-only open may wait for a writer that the same thread has yet to open. Nonblocking mode lets the reader open first. With the reader present the write-only open can succeed. A nonblocking writer that arrives alone can fail with ENXIO.
+The program creates a private temporary directory, opens both ends and removes the directory entry. Its two descriptors still refer to the original channel. A new FIFO at the same path would describe a different meeting place. This distinction matters when restarting services with old clients still connected.
+@./fifo
+echo $?
+@The program should print after unlink F. It removes its temporary directory on the successful path. The short message fits in the empty channel.
+@Suppose another process remembers the exact old path but holds no descriptor. Can it join this channel after unlink? Can an existing writer continue?
+@The old path no longer names the channel. A writer already holding a descriptor can send while a reader remains. Recreating the name cannot reconnect clients to the original pipe.
+# half|Ending a request, keeping the reply|socketpair(2)  shutdown(2)  read(2)
+A client sends one request and then waits for the response. The server reads until the request ends. If the client just stops writing, both may wait indefinitely. Closing its only socket would announce the end but would also discard its means of receiving the reply.
+A connected stream supports independent directions. shutdown with SHUT_WR ends further sends from the client. Previously sent data can still arrive at the peer. After it has consumed those bytes, the peer sees EOF in that direction and can send a reply in the other direction.
+A half-close belongs to the socket itself. Duplicating a descriptor does not provide a fresh sending side. This protocol spends the end-of-stream marker on a single request. For a persistent connection containing many requests, use an explicit framing scheme such as the length prefix in experiment 24.
+@./half
+echo $?
+@The visible result is reply !. The peer observed both a question mark and the end of the request before sending that reply. The alarm bounds the lab if a change introduces a hang.
+@Remove shutdown on paper. Identify the first operation that cannot complete. Why would a sleep before that operation fail to fix the protocol?
+@The second read on s[1] waits for data or EOF. The sending side is open and no more writes are scheduled. Sleeping changes the time at which the wait begins without supplying the missing event.
+# tcp|One listener, one accepted connection|socket(2)  bind(2)  listen(2)  connect(2)  accept(2)
+For this experiment your disconnected workstation is both ends of a TCP connection. The server binds to the IPv4 loopback address and lets the kernel assign a port. listen makes the socket receptive to connection requests. getsockname supplies the client with the actual address.
+A small example can connect before the program calls accept because the kernel can complete the connection and queue it. The listening descriptor remains available for further connections. accept gives the program a different descriptor for the specific connected peer. The client has its own descriptor as well.
+Close the listener and the accepted stream remains usable. This experiment deliberately transfers just one byte. A longer message requires a transfer loop and a rule for recognizing completion. A client cannot assume that every write produces a matching single read at the server.
+@ifconfig lo0
+./tcp
+@Expect received T after listener closed. The test uses no outside endpoint. A disabled loopback interface or a local filtering policy can prevent the experiment.
+@Sketch a server that accepts two sequential clients. When can it close each accepted descriptor? Which descriptor must remain open between clients?
+@Keep the listener until both connections have been accepted. Complete the first exchange and close its peer descriptor before accepting the next if serving sequentially. Close the second peer after its own exchange.
+# pipeline|A pipeline you can account for|pipe(2)  dup2(2)  exec(3)  wait(2)
+Return to the byte counter from the opening lessons. Give one child the job of copying standard input and another the job of counting it. The parent establishes the route, starts both programs and collects two results. It never stores the payload itself.
+Each child arranges one standard descriptor and closes the original pair. The parent closes both before waiting. Once the reader is running independently, waiting for the writer first is fine. In experiment 16 the parent itself was the reader. A wait in that role could have prevented progress.
+The program reports failure if either stage fails. If the producer cannot start, the counter might still see EOF and print a plausible zero. The parent's exit status carries information the text cannot express. Work with finite input and ordinary open descriptors 0, 1 and 2. This teaching launcher assumes cooperative children and has no deadline.
+@make copy count pipeline
+printf 'a\nb\n' | ./pipeline
+echo $?
+@Expect four bytes, two newlines and status zero. make check also drives two megabytes through the pipe and verifies that a missing producer leads to failure.
+@If the second fork fails while the first child waits on terminal input, why could the error path still stall? Give a repair strategy for a real supervisor.
+@Closing the parent's descriptors does not wake a child blocked reading unrelated terminal input. On startup failure a supervisor should cancel the child it owns, implement a bounded termination policy and reap it before returning an error.
