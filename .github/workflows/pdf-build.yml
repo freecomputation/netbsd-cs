@@ -30,7 +30,7 @@ jobs:
           mkdir musrc
           tar xzf mupdf-1.28.5-source.tar.gz -C musrc --strip-components 1
           cd musrc
-          sed 's/bswap32/mup_bswap32/g' source/fitz/crypt-sha2.c >fixed.c
+          sed 's/bswap32/mup_bswap32/g;s/bswap64/mup_bswap64/g' source/fitz/crypt-sha2.c >fixed.c
           mv fixed.c source/fitz/crypt-sha2.c
           gmake -j3 OUT=build/offline build=release HAVE_X11=yes HAVE_GLUT=no HAVE_CURL=no HAVE_LIBCRYPTO=no HAVE_OBJCOPY=no USE_ARGUMENT_FILE=no X11_CFLAGS=-I/usr/X11R7/include X11_LIBS="-L/usr/X11R7/lib -lX11 -lXext" XLDFLAGS="-Wl,-rpath,/usr/X11R7/lib" XLIBS="-lpthread" XCFLAGS="-O1 -D_NETBSD_SOURCE" html=no mujs=no xps=no extract=no barcode=no build/offline/mupdf-x11 build/offline/mutool
           cp build/offline/mupdf-x11 build/offline/mutool COPYING ../pdf/
