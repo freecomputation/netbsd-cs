@@ -1,0 +1,55 @@
+Free Computation projects
+
+    cd /usr/local/share/netbsd-cs/offline/projects
+    cat REVISIONS
+
+Each line gives the project, Git commit and SHA-256 of its source archive.
+Run csupdate offline verify before copying files into your own workspace.
+
+Linux Communicator
+    csupdate lab client
+    less lc/README.md
+
+The executable client and Linux guest source are in lc. The test uses a
+local stand-in for SSH. A real connection requires a separately configured
+Linux guest, a verified host key and your own credentials.
+
+Theseus CCM
+    csupdate lab checkpoint
+    less theseus-ccm/README.md
+
+The command in bin/theseus-ccm can save and resume a small computation.
+The experiment compares its saved state with an uninterrupted run. No
+cluster or background process is started.
+
+Chalk
+    csupdate chalk help
+    csupdate chalk status
+
+wmaker.tar contains the pinned source. As an ordinary user with the required
+workstation tools installed, use csupdate chalk source to prepare a private
+tree. Keep a working desktop session available when testing changes.
+
+MT7921U
+    less mt7921u/docs/native-rebuild.md
+    sh mt7921u/tools/install-firmware.sh --check
+
+The two test kernels are in kernels. Read the adapter documentation and
+firmware terms before use. GENERIC stays the standard system kernel.
+
+Codex CLI for NetBSD
+    less codex-netbsd/USAGE.md
+    less codex-netbsd/docs/offline-media.md
+
+codex-media.tar.gz is an optional user archive. Extract into an empty
+private directory. Verify its SHA256 file there with cksum -a SHA256 -c
+SHA256 from the extracted codex-netbsd directory. The CLI has no native
+command sandbox. Run only as an ordinary user in a disposable workspace.
+No account, automatic consent, service or network session is configured.
+
+Distribution and historical material
+
+../dist includes the workstation sources. ../sources has the matching
+NetBSD source sets and legal notices. fcbsd.tar preserves earlier installer
+and kernel experiments for comparison. Treat historical disk scripts as
+reference material. Never run them against your workstation disks.

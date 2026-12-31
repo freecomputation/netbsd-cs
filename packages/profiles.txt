@@ -5,3 +5,5 @@ mathematics py313-reportlab py313-numpy py313-scipy py313-matplotlib py313-sympy
 systems qemu clang llvm lld flex bison meson ninja-build rsync gdbm zig radare2 wireshark
 writing pandoc texlive-collection-latex texlive-collection-basic
 languages go126 ruby34 tcl ghc openjdk21 ocaml-dune ocaml-findlib
+# Additional roots with no matches in the frozen advisory database.
+extended xdotool libtool protobuf libtool-base ocaml dejavu-ttf noto-fonts noto-cjk-fonts noto-emoji-ttf gmp openblas glpk ninja-build rsync gdbm pandoc

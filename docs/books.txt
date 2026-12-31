@@ -1,0 +1,28 @@
+Reading and experimenting offline
+
+    cd /usr/local/share/netbsd-cs/offline/books
+    less unix2/UNIX.txt
+    less workbench/C-at-Work.txt
+    less apue/docs/GUIDE.txt
+    less "$(csupdate resources)/handbook.md"
+
+UNIX at the Terminal pairs chapters on files, processes, signals and sockets
+with C listings in unix2/src. Start with offset.c and predict what a second
+file descriptor can observe after a read. Run csupdate lab unix.
+
+C at Work includes the source of the programs discussed in the text. Try
+building the calculator in a personal copy of workbench. Run csupdate lab
+cwork to compile and check the whole collection in a temporary directory.
+
+The APUE companion has original exercises on UNIX interfaces. Run csupdate
+lab apue. The examples and guide are included here. The commercial textbook
+is separate.
+
+The PDFs in unix2 and workbench accompany their text editions. Read the
+NetBSD Guide, NetBSD Internals and four Beej guides in shelf/library with a
+PDF reader after reviewing the desktop profile. Internals.html also works
+in a browser. The project handbook and manual pages work in the terminal.
+
+Keep shelf/CREDITS and shelf/library/SOURCES with the documents. Third-party
+terms still apply, including restrictions on modification and commercial
+redistribution. Check each work before copying it to another collection.

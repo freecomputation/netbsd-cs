@@ -1,0 +1,38 @@
+NetBSD-CS  |  First session  |  11.1 amd64
+
+Use your everyday account for this tour. No network connection is needed.
+
+    csupdate status
+    csupdate doctor
+    csupdate security
+    csupdate lab --list
+    csupdate lab paths paging reach
+    csupdate lab
+
+For a first experiment, draw the graph from paths.c. Predict how many
+shortest paths reach the destination. Make a copy, remove one edge and
+compare the new result with your prediction.
+
+    src=$(csupdate resources)
+    cd ~/computation/algorithms
+    cp -i "$src/algorithms/paths.c" .
+    cc -Wall -Wextra -o paths paths.c && ./paths
+    less "$src/experiments.md"
+
+Run csupdate books for the local library and csupdate projects for source,
+exercises and optional software. Use man afterboot and man 2 fork for the
+NetBSD manuals. On a graphics console, startx opens an xterm and twm on
+the foundation install. The workstation profile adds Window Maker.
+
+The directory /usr/local/share/netbsd-cs/offline holds the installation
+catalog. Use csupdate offline to list profiles, csupdate offline show NAME
+to inspect one, and csupdate offline verify to recheck all stored files.
+Only the foundation is active on a fresh system. Languages and extended
+provide more compilers, numerical libraries and document tools.
+
+Use a local root login for administration. A user outside wheel cannot
+switch to root with su. Run csupdate security again as root. Review the
+advisory dates before installing packages. Offline data ages. Check the
+NetBSD security notices and run csupdate audit once connected. Keep the
+system offline until you have reviewed updates and configured networking.
+Do not enable services or use optional test kernels without a recovery plan.

@@ -14,5 +14,8 @@ copy_new() {
 }
 copy_new "$root/config/xinitrc" "$HOME/.xinitrc"
 copy_new "$root/config/emacs.el" "$HOME/.emacs"
+if [ -f "$root/docs/start.txt" ] && [ -d /usr/local/share/netbsd-cs/offline ]; then
+    copy_new "$root/docs/start.txt" "$HOME/START-HERE.txt"
+fi
 printf 'Workspace ready at %s/computation. Existing preferences preserved.\n' "$HOME"
-echo 'Use startx to enter Window Maker.'
+echo 'Use startx on a graphics console to start your configured X session.'
