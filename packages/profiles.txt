@@ -1,0 +1,7 @@
+# Extra roots by profile. The workstation also includes all of core.txt.
+workstation git-base ripgrep lynx tmux xdotool gettext-tools gtexinfo libtool protobuf rust-bindgen libtool-base automake autoconf perl
+desktop dillo firefox tint2 pcmanfm wpa_gui mupdf poppler-utils mplayer xfce4-terminal
+mathematics py313-reportlab py313-numpy py313-scipy py313-matplotlib py313-sympy R gmp openblas gnuplot glpk
+systems qemu clang llvm lld flex bison meson ninja-build rsync gdbm zig radare2 wireshark
+writing pandoc texlive-collection-latex texlive-collection-basic
+languages go126 ruby34 tcl ghc openjdk21 ocaml-dune ocaml-findlib

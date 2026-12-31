@@ -1,0 +1,17 @@
+# Offline starting point. The builder requires a clean advisory check.
+pkgin
+git-base
+bash
+bash-completion
+gmake
+cmake
+tmux
+sqlite3
+pkgconf
+libevent
+ripgrep
+lua54
+guile30
+sbcl
+maxima
+z3
