@@ -1,20 +1,23 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-for f in build/*.sh scripts/*.sh tests/*.sh; do sh -n "$f"; done
+python=$(command -v python3.13 || command -v python3)
+export PYTHONDONTWRITEBYTECODE=1
+for f in build/*.sh build/native/*.sh scripts/*.sh tests/*.sh; do sh -n "$f"; done
 awk '!/^#/ && NF {if (NF != 1 || $1 !~ /^[a-zA-Z0-9._+-]+$/ || seen[$1]++) exit 1; n++} END {if (!n) exit 1}' packages/core.txt
 sh scripts/provision.sh --plan
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
 if sh build/fetch-installer.sh invalid "$tmp/no-download"; then exit 1; fi
 [ ! -e "$tmp/no-download" ]
 mkdir -p "$tmp/src/usr.sbin/sysinst"
 printf 'void do_install(void) {\n\troot_pw_setup();\n}\n' > "$tmp/src/usr.sbin/sysinst/install.c"
-python3 build/patch-sysinst.py "$tmp/src"
-python3 build/patch-sysinst.py "$tmp/src"
+"$python" build/patch-sysinst.py "$tmp/src"
+"$python" build/patch-sysinst.py "$tmp/src"
 [ "$(grep -c 'End NetBSD-CS hook' "$tmp/src/usr.sbin/sysinst/install.c")" -eq 1 ]
 printf 'unexpected source\n' > "$tmp/src/usr.sbin/sysinst/install.c"
-if python3 build/patch-sysinst.py "$tmp/src"; then exit 1; fi
+if "$python" build/patch-sysinst.py "$tmp/src"; then exit 1; fi
 cc -std=c99 -Wall -Wextra -Werror research/algorithms/insertion.c -o "$tmp/insertion"
 [ "$("$tmp/insertion")" = '1 2 3 4 5' ]
 sh -n install.sh
@@ -34,7 +37,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 cc -std=c99 -Wall -Wextra -Werror -pthread research/parallel-computing/threads.c -o "$tmp/threads"
 [ "$("$tmp/threads")" = 5050 ]
-python3 research/mathematics/numerics.py
+"$python" research/mathematics/numerics.py
 sh libexec/csupdate help | grep -q 'desktop apply|restore'
 sh libexec/csupdate help | grep -q 'browser dillo|lynx'
 ! grep -Ei 'chatgpt|javascript|compatibility' config/WMRootMenu
@@ -82,9 +85,13 @@ if [ "$(uname -s)" != NetBSD ] || [ "$(id -u)" = 0 ]; then
 fi
 sh libexec/csupdate chalk help | grep -q 'GPL-2.0-or-later'
 test -s config/chalk/0001-interaction.patch
+test -s config/chalk/0003-libpng16.patch
 mkdir "$tmp/pari-path"
 printf '#!/bin/sh\nexit 0\n' > "$tmp/pari-path/gp-2.15"
 chmod +x "$tmp/pari-path/gp-2.15"
 [ "$(PATH="$tmp/pari-path" /bin/sh libexec/cs-pari resolve)" = "$tmp/pari-path/gp-2.15" ]
 if PATH="$tmp/empty" /bin/sh libexec/cs-pari resolve; then exit 1; fi
-echo 'Host checks passed; no boot or offline installation validated.'
+sh tests/laboratory.sh
+sh tests/profiles.sh
+"$python" tests/native.py
+echo 'Host checks passed. Boot and offline installation require a separate guest test.'

@@ -10,8 +10,7 @@ base=/usr/local/share/netbsd-cs/offline
 [ ! -e "$state" ] && [ ! -L "$state" ] && [ -f "$base/REVISION" ] || exit 1
 [ -x /usr/bin/cc ] && [ -x /usr/X11R7/bin/X ] && [ -x /usr/X11R7/bin/twm ] || { echo 'Choose Full installation including X11.' >&2; exit 1; }
 cd "$base"
-# Replace the factory empty root password with a locked entry before sysinst
-# prompts for credentials. Never carry a user account or a password on media.
+# Lock the factory empty root password before prompting for credentials.
 awk -F: '$1=="root" && $2=="" {ok++} END {exit ok!=1}' /etc/master.passwd
 (umask 077; set -C; sed 's/^root::/root:*:/' /etc/master.passwd > /etc/master.cs)
 pwd_mkdb -p /etc/master.cs
@@ -21,7 +20,9 @@ sh dist/libexec/cs-offline install foundation
 sh dist/libexec/cs-deploy "$base/dist" "$(cat REVISION)" media
 cat >>/etc/rc.conf <<'EOF'
 
-# NetBSD-CS offline defaults. Enable services deliberately after installation.
+# NetBSD-CS offline defaults. Assign a unique name before enabling networking.
+hostname=netbsd-cs.invalid
+dhcpcd=NO
 inetd=NO
 postfix=NO
 sshd=NO
@@ -32,6 +33,7 @@ ntpd=NO
 lpd=NO
 securelevel=1
 EOF
+printf '\n127.0.0.1\tnetbsd-cs.invalid netbsd-cs\n::1\t\tnetbsd-cs.invalid netbsd-cs\n' >>/etc/hosts
 cat >>/etc/sysctl.conf <<'EOF'
 
 # NetBSD-CS workstation protections

@@ -1,0 +1,36 @@
+#!/bin/sh
+# Called from cs-offline in the checked catalog. Read metadata only.
+set -eu
+export LC_ALL=C
+[ "$#" = 1 ] && [ "${#1}" -le 80 ] || exit 2
+case "$1" in ''|*[!A-Za-z0-9_+./-]*) echo 'Search by package name or pkgsrc path.' >&2; exit 2;; esac
+# Use a literal substring. The query never becomes a pattern or a command.
+awk -v query="$1" '
+    BEGIN {query=tolower(query)}
+    FILENAME ~ /[.]list$/ {
+        group=FILENAME
+        sub(/^profiles\//, "", group)
+        sub(/[.]list$/, "", group)
+        providers[$1]=providers[$1] " " group
+        next
+    }
+    FILENAME ~ /[.]audit$/ {
+        group=FILENAME
+        sub(/^profiles\//, "", group)
+        sub(/[.]audit$/, "", group)
+        warned[group]=1
+        if ($1 == "Package") match_pkg[$2]=1
+        next
+    }
+    FNR == 1 {next}
+    index(tolower($1),query) || index(tolower($2),query) {
+        if (!found++) print "* Profile has advisories. Review with csupdate offline show NAME."
+        printf "%s  %s%s\n", $1, $2, (match_pkg[$1] ? "  [package advisory]" : "")
+        printf "   Profiles"
+        n=split(providers[$1],names," ")
+        for (i=1; i<=n; i++) printf " %s%s", names[i], (warned[names[i]] ? "*" : "")
+        print ""
+    }
+    END {
+        if (!found) {print "No matching package in the offline catalog."; exit 1}
+    }' profiles/*.list profiles/*.audit packages.tsv

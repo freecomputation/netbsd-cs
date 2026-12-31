@@ -5,6 +5,7 @@ export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/pkg/bin:/usr/pkg/sbin
 [ "$#" -eq 3 ] || [ "$#" -eq 4 ] || exit 2
 src=$1; rev=$2; mode=$3; expected=${4:-}
 . "$(dirname "$0")/cs-trust"
+. "$(dirname "$0")/cs-profile"
 valid_rev "$rev" || exit 2
 case "$mode" in online|offline|media) ;; *) exit 2;; esac
 [ "$(id -u)" = 0 ] && [ "$(uname -s)" = NetBSD ] && [ "$(uname -m)" = amd64 ] || exit 1
@@ -20,7 +21,7 @@ done
 mkdir "$state/lock" || { echo 'Another operation is active. Check the lock.' >&2; exit 1; }
 trap 'rm -rf "$state/lock"' EXIT
 trap 'exit 1' HUP INT TERM
-for p in "$state/current" "$state/previous" "$launcher"; do
+for p in "$state/current" "$state/previous" "$state/foundation.lock" "$state/workstation.lock" "$launcher"; do
     [ ! -L "$p" ] && { [ ! -e "$p" ] || trusted_file "$p"; } || exit 1
 done
 old=
@@ -41,27 +42,31 @@ find "$tmp" ! -type d ! -type f -print > "$state/lock/rejected"
 [ ! -s "$state/lock/rejected" ] || { echo 'Only regular files and directories may be deployed.' >&2; exit 1; }
 chmod -R u=rwX,go=rX "$tmp"
 for script in "$tmp"/libexec/cs-* "$tmp/libexec/csupdate"; do sh -n "$script"; done
-profile=core
-if [ "$mode" = media ]; then profile=foundation; fi
+profile=$(project_profile "$mode" "$state")
 set -f
 set -- $(awk '!/^#/ && NF {print $1}' "$tmp/packages/$profile.txt")
 [ "$#" -gt 0 ] || exit 1
 for stem do case "$stem" in ''|*[!A-Za-z0-9._+-]*) exit 1;; esac; done
-if [ "$mode" = online ]; then
+if initial_provision "$mode" "$old" "$state"; then
     url=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All
     if ! command -v pkgin >/dev/null 2>&1; then PKG_PATH=$url pkg_add pkgin; fi
     repo=/usr/pkg/etc/pkgin/repositories.conf
     [ ! -L "$repo" ] || exit 1
-    if [ ! -e "$repo" ] || ! grep -Eq '^[[:space:]]*[^#[:space:]]' "$repo"; then
+    if [ ! -e "$repo" ]; then
         mkdir -p "$(dirname "$repo")"
-        printf '%s\n' "$url" > "$repo"
+        (set -C; printf '%s\n' "$url" > "$repo")
     fi
     trusted_file "$repo" || exit 1
-    awk 'NF && $1 !~ /^#/ {if ($1 !~ /^https:\/\//) exit 1}' "$repo" || { echo 'Use HTTPS pkgin repositories.' >&2; exit 1; }
+    awk 'NF && $1 !~ /^#/ {if (NF != 1 || $1 !~ /^https:\/\//) exit 1; n++} END {if (!n) exit 1}' "$repo" || { echo 'Configure one HTTPS repository per line.' >&2; exit 1; }
     pkgin update
     pkgin install "$@"
 fi
-for stem do pkg_info -e "$stem-[0-9]*" >/dev/null || { echo "Missing required package $stem" >&2; exit 1; }; done
+for stem do
+    pkg_info -e "$stem-[0-9]*" >/dev/null || {
+        echo "Missing $profile package $stem. Review and install the prerequisite separately." >&2
+        exit 1
+    }
+done
 revision=$state/revisions/$rev
 if [ ! -e "$revision" ] && [ ! -L "$revision" ]; then
     mv "$tmp" "$revision"

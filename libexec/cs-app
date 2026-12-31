@@ -7,17 +7,17 @@ term() {
 }
 web() {
     if command -v firefox >/dev/null 2>&1; then exec firefox "$@"; fi
-    term sh -c 'echo "Install Firefox as root: csupdate browser firefox"'
+    term sh -c 'echo "Review csupdate offline show desktop or csupdate browser firefox."'
 }
-need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing command: $1; see csupdate help."; exit 1; }; }
+need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing command $1. See csupdate help."; exit 1; }; }
 case "$app" in
-files) if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$HOME"; else term sh -c 'echo "Install as root: csupdate desktop install"'; fi;;
+files) if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$HOME"; else term sh -c 'echo "Review csupdate offline show desktop or csupdate desktop install."'; fi;;
 images)
     if command -v viewnior >/dev/null 2>&1; then
         if [ "$#" -eq 0 ]; then exec viewnior; fi
         exec viewnior -- "$1"
     fi
-    term sh -c 'echo "Install Viewnior with pkgin or upgrade the NetBSD-CS package profile."'
+    term sh -c 'echo "Viewnior is included in the workstation profile."'
     ;;
 panel) exec /usr/local/bin/csupdate panel;;
 graphics) term /usr/local/bin/csupdate graphics;;
@@ -32,13 +32,13 @@ controls-apply) term /usr/local/bin/csupdate controls apply;;
 manual) term man man;;
 top) term top;;
 firefox) web;;
-network) if command -v wpa_gui >/dev/null 2>&1; then exec wpa_gui; else term sh -c 'echo "Install as root: csupdate network install"; echo "Then read csupdate network help"'; fi;;
+network) if command -v wpa_gui >/dev/null 2>&1; then exec wpa_gui; else term sh -c 'echo "See csupdate network help and csupdate offline show desktop."'; fi;;
 network-status) term /usr/local/bin/csupdate network status;;
 network-help) term more "$root/docs/network.md";;
 emacs) need emacs; exec emacs;;
 python) need python3.13; term python3.13;;
 lisp) need sbcl; term sbcl;;
-scheme) if command -v guile >/dev/null; then term guile; else need guile3.0; term guile3.0; fi;;
+scheme) guile=$(sh "$root/libexec/cs-guile" resolve) || { echo 'Guile not found.' >&2; exit 1; }; term "$guile";;
 ocaml) need ocaml; term ocaml;;
 maxima) need maxima; term maxima;;
 octave) need octave; term octave --no-gui;;
@@ -54,8 +54,8 @@ handbook) term more "$root/research/handbook.md";;
 labs) term more "$root/research/README.md";;
 experiment) term /bin/sh "$root/libexec/cs-labs" "$root";;
 workspace) cd "$HOME/computation"; term;;
-dillo) if command -v dillo >/dev/null; then exec dillo "$root/research/library.html"; else term sh -c 'echo "Dillo not installed. As root run csupdate browser dillo."'; fi;;
-lynx) if command -v lynx >/dev/null; then term lynx "$root/research/library.html"; else term sh -c 'echo "Lynx not installed. As root run csupdate browser lynx."'; fi;;
+dillo) if command -v dillo >/dev/null; then exec dillo "$root/research/library.html"; else term sh -c 'echo "Dillo is included in the desktop profile."'; fi;;
+lynx) if command -v lynx >/dev/null; then term lynx "$root/research/library.html"; else term sh -c 'echo "Lynx is included in the workstation profile."'; fi;;
 doctor|check) term /usr/local/bin/csupdate "$app";;
 *) echo 'Unknown application.' >&2; exit 2;;
 esac

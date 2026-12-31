@@ -1,5 +1,4 @@
 """Assemble a deterministic, self-describing offline catalog for sysinst."""
-import os
 from pathlib import Path
 import re
 import shutil
@@ -57,10 +56,24 @@ def books(cache, stage):
     dest = stage/'books'
     for name in ('unix2.tgz', 'workbench.tgz'):
         extract(cache/'books'/name, dest)
-    library = {'shelf/library/'+name for name in
-               'Guide.pdf Internals.html Internals.pdf bgc.pdf bgipc.pdf bgnet.pdf bgnet0.pdf SOURCES'.split()}
+    titles = 'Guide.pdf Internals.pdf bgc.pdf bgipc.pdf bgnet.pdf bgnet0.pdf'.split()
+    library = {'shelf/library/'+name for name in titles + ['Internals.html', 'SOURCES', 'SHA256']}
     # Keep the books and their credits. Exclude the older bundled viewers.
     extract(cache/'books/shelf.tgz', dest, library | {'shelf/CREDITS'})
+    shelf = dest/'shelf/library'
+    original = shelf/'SHA256.original'
+    (shelf/'SHA256').rename(original)
+    # The UNIX title is stored just once alongside its complete course.
+    expected = {name: shelf/name for name in titles}
+    expected['unix2/UNIX.pdf'] = dest/'unix2/UNIX.pdf'
+    for line in original.read_text().splitlines():
+        sha, name = line.split()
+        if name not in expected:
+            raise ValueError('unknown or duplicate book record')
+        inputs.check(expected.pop(name), sha)
+    if expected:
+        raise ValueError('missing book records')
+    media.checksums(shelf, list(shelf.iterdir()), shelf/'SHA256')
     apue = dest/'apue'
     apue.mkdir()
     subprocess.run(['sh', stage/'dist/research/operating-systems/material.sh', apue], check=True)
@@ -68,6 +81,7 @@ def books(cache, stage):
     (apue/'README.txt').unlink()
     (apue/'start.sh').unlink()
     shutil.copyfile(stage/'dist/docs/books.txt', dest/'README.txt')
+    media.checksums(dest, [p for p in dest.rglob('*') if p.is_file()], dest/'SHA256')
 
 
 def projects(cache, stage, components):

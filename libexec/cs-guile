@@ -1,0 +1,11 @@
+#!/bin/sh
+# pkgsrc keeps Guile in a version-specific prefix on NetBSD.
+set -eu
+[ "${1:-}" = resolve ] || exit 2
+for cmd in guile guile3.0 /usr/pkg/guile/3.0/bin/guile; do
+    if path=$(command -v "$cmd") && [ -x "$path" ]; then
+        printf '%s\n' "$path"
+        exit 0
+    fi
+done
+exit 1

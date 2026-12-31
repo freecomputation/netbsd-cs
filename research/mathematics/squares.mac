@@ -1,0 +1,7 @@
+/* Check a polynomial identity for a symbolic upper bound. */
+display2d:false$
+simpsum:true$
+observed:sum(j^2,j,1,n)$
+formula:n*(n+1)*(2*n+1)/6$
+print(ratsimp(observed-formula))$
+quit()$

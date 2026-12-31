@@ -3,25 +3,31 @@ set -eu
 root=$1
 shift
 base=/usr/local/share/netbsd-cs/offline
+# Each row gives the lab ID, its profile, its prerequisite and the title.
 catalog() {
     cat <<'LABS'
-insertion     C insertion sort
-paths         Breadth-first shortest paths
-machine       Eight-bit stack machine
-paging        FIFO page replacement
-threads       POSIX thread reduction
-closure       Lua lexical scope
-automaton     Finite automaton in Common Lisp
-invariant     SMT invariant with Z3
-sql           SQL aggregation with SQLite
-reach         Graph traversal and rollback in SQLite
-apue          Six UNIX programming exercises and binary copy tests
-bisection     Numerical bisection in Python (workstation)
-pari          PARI/GP arithmetic (workstation)
-unix          UNIX at the Terminal (offline edition)
-cwork         C at Work (offline edition)
-checkpoint    Suspend and resume a computation (offline edition)
-client        Local command transport test (offline edition)
+insertion basic cc C insertion sort
+paths basic cc Breadth-first shortest paths
+priority basic cc Stable priority queue
+machine basic cc Eight-bit stack machine
+paging basic awk FIFO page replacement
+frames basic cc Length-prefixed messages on a local socket
+threads basic cc POSIX thread reduction
+closure basic lua5.4 Lua lexical scope
+evaluator basic guile Scheme evaluator and shadowing
+automaton basic sbcl Finite automaton in Common Lisp
+invariant basic z3 SMT invariant with Z3
+sql basic sqlite3 SQL aggregation with SQLite
+reach basic sqlite3 Graph traversal and rollback in SQLite
+precision basic cc Compensated floating-point summation
+squares basic maxima Symbolic sum of squares
+apue basic cc Six UNIX programming exercises and binary copy tests
+bisection workstation python3.13 Numerical bisection in Python
+pari workstation gp PARI/GP arithmetic
+unix offline cc UNIX at the Terminal
+cwork offline cc C at Work
+checkpoint offline theseus-ccm Suspend and resume a computation
+client offline lc Local command transport test
 LABS
 }
 case "${1:-}" in
@@ -29,17 +35,27 @@ case "${1:-}" in
         printf '%s\n' 'Usage: csupdate lab [LAB ... | --list | --all]' \
             'Run the installed profile, select experiments by ID, or require every experiment.'
         exit 0;;
-    --list) [ "$#" -eq 1 ] || exit 2; catalog; exit 0;;
+    --list)
+        [ "$#" -eq 1 ] || exit 2
+        catalog | while read -r lab profile tool title; do
+            case "$profile" in
+                workstation) title="$title (workstation)";;
+                offline) title="$title (offline edition)";;
+            esac
+            printf '%-14s%s\n' "$lab" "$title"
+        done
+        exit 0;;
 esac
 ids=" $(catalog | awk '{printf "%s ", $1}')"
 if [ "$#" -eq 0 ]; then
-    set -- insertion paths machine paging threads closure automaton invariant sql reach apue
+    workstation=1; offline=0
     if [ -f /var/db/netbsd-cs/foundation.lock ] && [ ! -f /var/db/netbsd-cs/workstation.lock ]; then
+        workstation=0
         echo 'Foundation profile. The workstation profile adds bisection and pari.'
-    else
-        set -- "$@" bisection pari
     fi
-    if [ -d "$base" ]; then set -- "$@" unix cwork checkpoint client; fi
+    if [ -d "$base" ]; then offline=1; fi
+    set -- $(catalog | awk -v w="$workstation" -v o="$offline" '
+        $2 == "basic" || ($2 == "workstation" && w) || ($2 == "offline" && o) {print $1}')
 elif [ "$1" = --all ] && [ "$#" = 1 ]; then
     set -- $ids
 fi
@@ -57,19 +73,12 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 passed=0; failed=0; missing=0
 for lab do
+    tool=$(catalog | awk -v id="$lab" '$1 == id {print $3}')
     case "$lab" in
-        insertion|paths|machine|threads|apue|unix|cwork) tool=cc;;
-        paging) tool=awk;;
-        closure) tool=lua5.4;;
-        automaton) tool=sbcl;;
-        bisection) tool=python3.13;;
-        invariant) tool=z3;;
-        sql|reach) tool=sqlite3;;
+        evaluator) tool=$(/bin/sh "$root/libexec/cs-guile" resolve) || tool=guile;;
         pari) tool=$(/bin/sh "$root/libexec/cs-pari" resolve) || tool=gp;;
         client) tool="$base/projects/lc/lc";;
         checkpoint) tool="$base/projects/bin/theseus-ccm";;
-    esac
-    case "$lab" in
         unix) [ -r "$base/books/unix2/src/Makefile" ] || tool=unix2;;
         cwork) [ -r "$base/books/workbench/test.sh" ] || tool=workbench;;
     esac

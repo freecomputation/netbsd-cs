@@ -2,7 +2,8 @@
 # The administrator owns both the catalog and its separate verification state.
 set -eu
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/pkg/bin:/usr/pkg/sbin LC_ALL=C
-. "$(dirname "$0")/cs-trust"
+here=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
+. "$here/cs-trust"
 state=/var/db/netbsd-cs
 base=/usr/local/share/netbsd-cs/offline
 fail() { echo "$*" >&2; exit 1; }
@@ -14,6 +15,14 @@ cd "$base"
 trusted_file "$state/catalog.sha256" && trusted_file SHA256 || exit 1
 [ "$(cksum -q -a SHA256 SHA256)" = "$(cat "$state/catalog.sha256")" ] || fail 'Catalog digest mismatch.'
 verify() { cksum -a SHA256 -c "$1" >/dev/null || fail "Integrity check failed for $1"; }
+metadata() {
+    # Check just the files needed by a read-only query, including its warnings.
+    for item do
+        trusted_file "$item" || fail "Unsafe metadata $item"
+        sum=$(cksum -q -a SHA256 "$item")
+        grep -Fqx "SHA256 ($item) = $sum" SHA256 || fail "Catalog entry mismatch for $item"
+    done
+}
 signed_db() {
     for file in pkg_install.conf audit/pkg-vulnerabilities audit/pkgsrc-security.gpg; do trusted_file "$file" || exit 1; done
     pkg_admin -C "$base/pkg_install.conf" check-pkg-vulnerabilities -s audit/pkg-vulnerabilities
@@ -21,6 +30,7 @@ signed_db() {
 case "${1:-list}" in
 list)
     [ "$#" -le 1 ] || exit 2
+    metadata profiles/*.list profiles/*.audit
     echo 'Offline profiles and the number of matching package advisories'
     for file in profiles/*.list; do
         group=${file%.list}; group=${group#profiles/}
@@ -28,10 +38,24 @@ list)
         warnings=$(awk 'END {print NR+0}' "profiles/$group.audit")
         printf '%-15s %4d packages %4d advisories\n' "$group" "$packages" "$warnings"
     done
-    echo 'Review with csupdate offline show NAME. The advisory snapshot is dated 2026-12-24.'
+    echo 'Search with csupdate offline find WORD. Review with csupdate offline show NAME.'
+    echo 'The advisory snapshot is dated 2026-12-24.'
     echo 'Use csupdate books and csupdate projects for the offline collection.'
     exit 0;;
-books|projects) [ "$#" = 1 ] || exit 2; cat "$1/README.txt"; exit 0;;
+find)
+    [ "$#" = 2 ] || exit 2
+    metadata packages.tsv profiles/*.list profiles/*.audit
+    exec sh "$here/cs-find" "$2";;
+books|projects)
+    [ "$#" = 1 ] || exit 2
+    trusted_dir "$1" || exit 1
+    metadata "$1/README.txt"
+    cat "$1/README.txt"
+    exit 0;;
+audit)
+    [ "$#" = 1 ] || exit 2
+    metadata pkg_install.conf audit/pkg-vulnerabilities audit/pkgsrc-security.gpg
+    exec pkg_admin -C "$base/pkg_install.conf" audit -s;;
 verify)
     [ "$#" = 1 ] || exit 2
     verify SHA256
@@ -48,6 +72,7 @@ list=profiles/$group.list
 trusted_file "$list" && [ -s "$list" ] || fail 'Unknown or empty profile.'
 if [ "$1" = show ]; then
     [ "$#" = 2 ] || exit 2
+    metadata "$list" "profiles/$group.audit"
     cat "$list" "profiles/$group.audit"
     exit 0
 fi

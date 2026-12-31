@@ -1,0 +1,14 @@
+# Source only from the administrative deployment script.
+# Keep the native install profile independent from project source updates.
+project_profile() {
+    case "$1" in media) echo foundation; return;; online|offline) ;; *) return 2;; esac
+    if [ -f "$2/foundation.lock" ] && [ ! -f "$2/workstation.lock" ]; then
+        echo foundation
+    else
+        echo core
+    fi
+}
+# Only a first-time Git provisioner may ask pkgin to install a profile.
+initial_provision() {
+    [ "$1" = online ] && [ -z "$2" ] && [ ! -e "$3/foundation.lock" ]
+}

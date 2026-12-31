@@ -1,0 +1,65 @@
+#!/bin/sh
+# Local text editions only. Select a fixed path and never interpret user input.
+set -eu
+[ "$(id -u)" != 0 ] || { echo 'Use the Reading Room as an ordinary user.' >&2; exit 1; }
+root=$1; shift
+books=/usr/local/share/netbsd-cs/offline/books
+menu() {
+    cat <<'EOF'
+
+NetBSD-CS   /   Reading Room
+
+  1   start       First session
+  2   labs        Experiments and expected results
+  3   guide       Six weeks of project ideas
+  4   handbook    Notes on the Study of Computation
+  5   software    Languages, tools and package advisories
+  6   projects    Free Computation projects
+  7   books       Local library and credits
+  8   unix        UNIX at the Terminal
+  9   cwork       C at Work
+ 10   apue        UNIX programming companion
+
+Enter a number or name. Press q to leave a document or the menu.
+Use csupdate read NAME to open one entry directly.
+EOF
+}
+show() {
+    case "$1" in
+        1|start) file=$root/docs/start.txt;;
+        2|labs) file=$root/research/README.md;;
+        3|guide) file=$root/research/experiments.md;;
+        4|handbook) file=$root/research/handbook.md;;
+        5|software) file=$root/docs/software.md;;
+        6|projects) file=$root/docs/projects.txt;;
+        7|books) file=$root/docs/books.txt;;
+        8|unix) file=$books/unix2/UNIX.txt;;
+        9|cwork) file=$books/workbench/C-at-Work.txt;;
+        10|apue) file=$books/apue/docs/GUIDE.txt;;
+        *) echo 'Unknown entry. Run csupdate read --list.' >&2; return 2;;
+    esac
+    if [ ! -r "$file" ]; then
+        echo 'This title requires the native offline catalog.' >&2
+        return 1
+    fi
+    if [ -t 0 ] && [ -t 1 ]; then
+        LESSSECURE=1 less "$file"
+    else
+        cat "$file"
+    fi
+}
+[ "$#" -le 1 ] || exit 2
+if [ "$#" = 1 ]; then
+    case "$1" in --list|--help|-h) menu;; *) show "$1";; esac
+    exit $?
+fi
+menu
+if [ -t 0 ] && [ -t 1 ]; then
+    while printf '\nRead > ' && IFS= read -r choice; do
+        case "$choice" in
+            q|quit) break;;
+            ''|help|'?') menu;;
+            *) show "$choice" || :;;
+        esac
+    done
+fi

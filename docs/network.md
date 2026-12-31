@@ -1,50 +1,21 @@
 # Network management on NetBSD-CS
 
-The Wi-Fi manager is wpa_gui, a native graphical frontend for the base
-wpa_supplicant service. It scans and selects wireless networks, shows connection
-state, and can manage profiles using the existing daemon's control socket.
-Address assignment and routes remain under the system's dhcpcd configuration.
-Ethernet is handled by the existing system services; the status command
-displays interfaces and routes but does not configure Ethernet.
+A fresh native installation starts offline with the placeholder name `netbsd-cs.invalid` and automatic DHCP disabled. Use a local console. Before enabling a network, choose a unique host name in `/etc/rc.conf`, update the corresponding local aliases in `/etc/hosts` and confirm that the clock is accurate. Check [NetBSD security notices](https://www.netbsd.org/support/security/) and review the available updates. Keep a separate recovery path before experimenting with a Wi-Fi driver.
 
-Install as root: csupdate network install
-Launch as ordinary user: csupdate launch network
-Inspect: csupdate network status
+Use `ifconfig -l` to identify interfaces. `csupdate network status` displays interface and route information and asks the local supplicant for its status. Keep this output private because it can contain network identifiers. Follow the [NetBSD networking guide](https://www.netbsd.org/docs/guide/en/chap-net-practice.html) for your actual Ethernet or Wi-Fi interface, address assignment, DHCP and DNS. No wireless profile is bundled.
 
-If wpa_gui connects to the running supplicant and shows your interface,
-you need no configuration change. On the T420 the detected interface was iwn0;
-other computers can differ. If the control socket is inaccessible, review
-the current /etc/rc.conf and the actual configuration used by wpa_supplicant.
-Do not paste configuration files containing Wi-Fi credentials into support chats.
+## Optional Wi-Fi manager
 
-For a conventional NetBSD installation using /etc/wpa_supplicant.conf, the
-following global settings are documented by NetBSD (outside network blocks):
+`wpa_gui` uses the control socket of the base `wpa_supplicant` service. It does not assign addresses. Check `csupdate offline show desktop` and the advisory report first. On an already connected machine the administrator can also review the online package with `csupdate network install`. Launch `csupdate launch network` as the ordinary user once a working connection and control policy exist.
 
-    ctrl_interface=/var/run/wpa_supplicant
-    ctrl_interface_group=wheel
-    update_config=1
+If the manager already shows the intended interface, leave the service configuration alone. Otherwise inspect the actual configuration in use. For a conventional `/etc/wpa_supplicant.conf` the global socket setting outside any network blocks is
 
-Use an existing dedicated trusted group instead of wheel if appropriate.
-Access to this socket permits control of the wireless connection and potentially
-access to credentials; never make it world-accessible. update_config=1 is
-optional and allows the manager to save profile changes; omit it if profiles
-should be read-only. Keep the configuration root-owned and private (mode 600).
+```text
+ctrl_interface=/var/run/wpa_supplicant
+```
 
-Only if needed, back up the existing configuration privately, edit it with
-a root editor, and restart the existing service from a local console.
-Restarting can temporarily disconnect Wi-Fi. Do not change a working service
-configuration blindly and do not start a second supplicant.
+Restrict control to trusted administrators. If configuration requires a group, use an existing dedicated trusted group with `ctrl_interface_group` and review membership. Access permits changes to the wireless connection and may expose credentials. Keep the socket private. Omit `update_config=1` unless the manager should save profiles. Protect the root-owned configuration with mode 0600. For enterprise networks use the institution's documented EAP parameters, trusted CA and server identity checks.
 
-    /etc/rc.d/wpa_supplicant restart
+Back up the existing settings privately. Service changes can disconnect a working session. Apply changes only from a local console with a recovery plan. Avoid starting a second supplicant. Verify the connection, address, DNS and routes. Run `csupdate audit` as root once connected and repeat `csupdate security` after changes.
 
-Verify the connection and DHCP lease. Restore the backup if necessary.
-For university WPA-Enterprise Wi-Fi use the university's documented EAP
-settings and trusted CA, and verify the authentication server identity.
-Never disable certificate validation to get connected.
-
-References:
-https://www.netbsd.org/docs/guide/en/chap-net-practice.html
-https://man.netbsd.org/wpa_supplicant.conf.5
-https://man.netbsd.org/wpa_cli.8
-
-No installation or updater command changes live network settings automatically.
+See [wpa_supplicant.conf(5)](https://man.netbsd.org/wpa_supplicant.conf.5) and [wpa_cli(8)](https://man.netbsd.org/wpa_cli.8). Review [the project guide](projects.txt) before any optional MT7921U kernel or firmware test.

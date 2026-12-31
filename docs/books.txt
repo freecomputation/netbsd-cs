@@ -1,10 +1,19 @@
 Reading and experimenting offline
 
+    csupdate read
+    csupdate read unix
+    csupdate read cwork
+    csupdate read apue
+    csupdate read handbook
+
+The text editions open directly in the console. Press q to return. Find
+source listings, PDFs and credits in the local library.
+
     cd /usr/local/share/netbsd-cs/offline/books
+    cksum -a SHA256 -c SHA256
     less unix2/UNIX.txt
     less workbench/C-at-Work.txt
     less apue/docs/GUIDE.txt
-    less "$(csupdate resources)/handbook.md"
 
 UNIX at the Terminal pairs chapters on files, processes, signals and sockets
 with C listings in unix2/src. Start with offset.c and predict what a second
@@ -23,6 +32,8 @@ NetBSD Guide, NetBSD Internals and four Beej guides in shelf/library with a
 PDF reader after reviewing the desktop profile. Internals.html also works
 in a browser. The project handbook and manual pages work in the terminal.
 
-Keep shelf/CREDITS and shelf/library/SOURCES with the documents. Third-party
-terms still apply, including restrictions on modification and commercial
-redistribution. Check each work before copying it to another collection.
+Keep shelf/CREDITS and shelf/library/SOURCES with the documents. The file
+shelf/library/SHA256.original records the source edition. Its UNIX.pdf is
+now at unix2/UNIX.pdf. The top-level SHA256 covers the installed layout.
+Third-party terms still apply, including restrictions on modification and
+commercial redistribution. Check each work before copying it elsewhere.

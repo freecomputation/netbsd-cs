@@ -17,16 +17,23 @@ check() {
 compile() {
     file=$1
     shift
-    cc -std=c99 -Wall -Wextra -Werror "$@" "$src/$file.c" -o "$tmp/program"
+    cc -std=c99 -Wall -Wextra -Werror "$src/$file.c" "$@" -o "$tmp/program"
 }
 case "$lab" in
     insertion) compile algorithms/insertion; check '1 2 3 4 5' "$tmp/program";;
     paths) compile algorithms/paths; check 'distance 3, paths 3' "$tmp/program";;
+    priority) compile algorithms/priority; check BDCAE "$tmp/program";;
     machine) compile architecture/machine; check 42 "$tmp/program";;
     threads) compile parallel-computing/threads -pthread; check 5050 "$tmp/program";;
+    frames) compile operating-systems/frames; check 'binary empty truncated end oversized' "$tmp/program";;
     paging) check '9 10' awk -f "$src/operating-systems/paging.awk";;
     closure) check '14 11' lua5.4 "$src/languages/scope.lua";;
+    evaluator) check 42 "$tool" --no-auto-compile -q -s "$src/languages/evaluator.scm";;
     automaton) check 16 sbcl --noinform --no-userinit --no-sysinit --script "$src/languages/automaton.lisp";;
+    precision) compile mathematics/precision -lm; check 'plain 0, compensated 1' "$tmp/program";;
+    squares)
+        maxima --very-quiet <"$src/mathematics/squares.mac" >"$tmp/maxima"
+        check 0 sed 's/[[:space:]]*$//' "$tmp/maxima";;
     bisection) python3.13 "$src/mathematics/numerics.py";;
     invariant) check unsat z3 "$src/formal-methods/invariant.smt2";;
     sql) check 6 sqlite3 -batch -bail :memory: < "$src/languages/query.sql";;
@@ -39,7 +46,7 @@ case "$lab" in
             unix) cp -R "$base/books/unix2/src" "$work/"; cd "$work/src"; make check;;
             cwork) cp -R "$base/books/workbench" "$work/"; cd "$work/workbench"; sh build.sh; sh test.sh;;
         esac
-        sh "$src/operating-systems/check-copy.sh" ./copy;;
+        if [ "$lab" != apue ]; then sh "$src/operating-systems/check-copy.sh" ./copy; fi;;
     client) cd "$base/projects/lc"; make test-client;;
     checkpoint)
         work=$(mktemp -d "$tmp/checkpoint.XXXXXXXX")

@@ -11,7 +11,10 @@ rc=0
 for stem in $(awk '!/^#/ && NF {print $1}' "$root/packages/$profile.txt"); do
     if ! pkg_info -e "$stem-[0-9]*" >/dev/null; then echo "Missing package $stem"; rc=1; fi
 done
-set -- cc c++ git gmake cmake bash sbcl z3 sqlite3 maxima
+set -- cc c++ git gmake cmake bash lua5.4 sbcl z3 sqlite3 maxima
+if guile=$(sh "$root/libexec/cs-guile" resolve); then
+    echo "OK Guile ($guile)"
+else echo 'Missing Guile interpreter'; rc=1; fi
 if [ "$profile" = core ]; then
     set -- "$@" python3.13 rustc emacs ocaml mpicc wmaker octave
     if gp_cmd=$(sh "$root/libexec/cs-pari" resolve); then

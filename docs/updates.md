@@ -1,111 +1,53 @@
-# Git installation and maintenance
+# Security, maintenance and recovery
 
-NetBSD-CS supports a fresh offline image and conversion of an existing NetBSD 11.1 amd64 installation with compiler and X11 sets. The Git installer is also the supported way to add csupdate to older candidate images.
+NetBSD-CS manages three distinct things. Keep a verified backup and a working local console before administrative changes.
 
-As a normal user with Git installed:
+| Area | Inspect | Change |
+|---|---|---|
+| NetBSD base, kernel and firmware | `csupdate system`, `uname -srm`, official security notices | Follow the NetBSD upgrade guide. Keep GENERIC and recovery media available. |
+| Installed packages | `csupdate doctor`, `csupdate security`, `csupdate offline`, `csupdate audit` | Select an offline profile or use the configured package service deliberately. |
+| NetBSD-CS resources and commands | `csupdate status`, `csupdate check` | Review an authenticated project upgrade or switch to the preceding local revision. |
 
-    git clone https://github.com/freecomputation/netbsd-cs.git
-    cd netbsd-cs
-    git log -1
-    sh install.sh --plan
+## Fresh installation defaults
 
-Inspect the exact checkout and its scripts before granting root permission. From that directory, enter a root shell with su (ensure you remain in the checkout), then:
+The native image uses a locked installer account and requires a separate root password and ordinary login on the target. Wheel membership defaults to No. Use a local root login when the ordinary account cannot use `su`. No user key or password is supplied. Initial startup disables SSH, automatic DHCP, inetd, postfix, rpcbind, multicast DNS, xdm, ntpd and printing services. Choose a unique host name and review the [network settings](network.md) before connecting.
 
-    sh install.sh --apply
-    exit
-    /usr/local/bin/csupdate init
+The target requests securelevel 1, process visibility restrictions, global PaX ASLR and memory protection, disabled set-ID core dumps and disabled IPv4 and IPv6 forwarding. A lower securelevel or missing protection needs investigation. Test applications that need executable memory individually and avoid lowering global protections as a shortcut.
 
-If Git is not installed, as root use the matching official binary repository:
+```sh
+csupdate status
+csupdate security
+csupdate doctor
+csupdate offline verify
+```
 
-    env PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All pkg_add git
+Run the security check again from the root console to check entropy and see all sockets. It checks the configured kernel settings, non-loopback TCP listeners in both Internet families and the installation advisory snapshot. It cannot audit all services or establish the security of the base system. Review UDP services, firewall policy and current [NetBSD notices](https://www.netbsd.org/support/security/) separately. BIOS boot and checksums alone cannot protect against physical replacement of the disk.
 
-Add /usr/local/bin and /usr/pkg/bin to your shell PATH if needed. No changes to disk partitioning, firmware, network configuration or existing personal dotfiles are made. Install requires working networking, except when using the integrated offline image.
+## Packages and advisories
 
-## Updates
+The frozen catalog stays separate from online updates. `csupdate offline show NAME` lists dependencies and advisory matches. Read the [profile guide](software.md) before installing. As root, `csupdate audit` fetches a signed advisory database over HTTPS and audits installed packages. The verifier uses a trusted root-owned `/etc/netbsd-cs/pkgsrc-security.gpg` or the pinned key from the native image. A Git-only installation needs its own independently verified public key. Investigate signature errors instead of disabling verification.
 
-    csupdate status
-    csupdate check
+`csupdate packages` requires root and confirmation. Review the one-per-line HTTPS repository entries in `/usr/pkg/etc/pkgin/repositories.conf` first. Confirm the repository matches your architecture and OS. Check pkgin's proposed additions, removals and version changes. Recheck the audit afterward. Online packages may differ from the frozen package lock. An offline installation stops on an existing version conflict. Use backups for package recovery. `csupdate rollback` cannot revert pkgsrc changes.
 
-Review the remote revision reported by check. From a root shell:
+## Project updates
 
-    /usr/local/bin/csupdate upgrade
+`csupdate check` contacts GitHub and reports the development head of main. Review the source and the upstream identity. A different head can be older than a local integration branch. An installation from an unmerged branch may have no forward path to main until that history is integrated.
 
-The current updater shows the full SHA, commit log and changed-file summary for explicit review. To pin a specific reviewed revision instead:
+- `csupdate upgrade` and `csupdate upgrade --signed` require a Git SSH signature on the fetched main commit and a protected `/etc/netbsd-cs/allowed_signers` file. Obtain maintainer identities and keys independently. Scope the allowed signers to the Git namespace. No signing identity is supplied by this development image. Without a policy the command stops before fetching.
+- `csupdate upgrade REV` is an explicit alternative for an independently reviewed 40-character commit ID. It pins content without asserting a signing identity. Use a trusted second channel to confirm the revision. Symbols such as `latest` and abbreviated IDs are rejected.
+- Both paths require the installed revision to be an ancestor of the requested revision, and the requested revision to be on main's history. They show the change summary and ask for confirmation. The existing package profile is retained. Missing prerequisites stop the update before switching the active revision. Install any needed package separately after review.
 
-    /usr/local/bin/csupdate upgrade FULL_REVIEWED_COMMIT_SHA
+The managed launcher lives at `/usr/local/bin/csupdate`. It selects a revision under `/var/db/netbsd-cs/revisions` using a root-owned state file. `csupdate rollback` requires confirmation and a valid previous local revision. It switches project resources and commands. It does not undo a system upgrade, restore home files, change the original offline catalog or remove packages. Use `csupdate desktop restore` or `csupdate chalk disable` as appropriate for the user session.
 
-Optional package maintenance, also as root:
-    /usr/local/bin/csupdate packages
-    /usr/local/bin/csupdate audit
+## Optional Git installation on an existing system
 
-The development channel deliberately requires explicit approval of the fetched revision; HTTPS and a hash identify the content but do not establish maintainer signing identity. The alternative upgrade --signed verifies the latest commit against /etc/netbsd-cs/allowed_signers using Git SSH signatures. This file must be created and maintained by root using a maintainer public key obtained through an independently trusted channel. No signing key or signed release is currently distributed. Do not trust a signing key merely because it is in the repository being updated.
+The Git route expects NetBSD 11.1 amd64 with the compiler and X11 sets, Git and a working package repository. A first-time Git installation uses the broader core package selection, with different security and package review needs from the offline foundation. It leaves network and boot settings alone. Use the native installer for the offline books, archives and initial system policy.
 
-## Rollback and limitations
+Review the exact desired revision as an ordinary user first. Run `sh install.sh --plan` to inspect the planned package roots. For installation use a separate root-owned clone in a protected directory such as `/root`, with a clean working tree. Verify `git rev-parse HEAD` against the independently reviewed revision there and inspect the scripts before executing them. Do not run a writable user checkout as root.
 
-Project commands, templates, documentation and labs are stored in root-owned version directories under /var/db/netbsd-cs. Activation uses an atomic current pointer. csupdate rollback switches to the previous project revision only. It does not roll back pkgin changes, personal files, the NetBSD kernel or base system. Back up the machine before major package upgrades. Existing personal configuration is never automatically replaced; run csupdate init to create missing defaults. csupdate resources prints the active lab directory.
+```sh
+sh install.sh --plan
+sh install.sh --apply
+```
 
-csupdate system prints upstream instructions rather than performing untested kernel upgrades. Use official NetBSD release instructions to update the base system, then validate the matching pkgsrc ABI before using package updates. This development profile currently accepts only 11.1.
-
-A failed package operation may leave partial package changes; the active project revision is not changed. No unattended root updates or automatic firmware updates are performed.
-
-The currently running image build predates this implementation. After booting that image, run the Git installer once to obtain csupdate. A subsequent image build can embed the same deployment code.
-
-References:
-- https://www.netbsd.org/docs/guide/en/chap-upgrading.html
-- https://www.netbsd.org/docs/pkgsrc/pkgsrc.html
-- https://www.netbsd.org/support/security/
-
-## Workstation preview
-
-As a normal user within Window Maker:
-
-    /usr/local/bin/csupdate desktop apply
-    /usr/local/bin/csupdate doctor
-    /usr/local/bin/csupdate lab
-
-Log out and in if the menu does not refresh. The desktop command backs up the
-original root menu and style in ~/.netbsd-cs-desktop-backup; restore with
-csupdate desktop restore. Project rollback alone does not restore home settings.
-The menu uses the active version through csupdate. The handbook and exercises
-are original local resources; external books are links, not offline copies.
-
-Optional, from a root shell:
-
-    /usr/local/bin/csupdate browser dillo
-    /usr/local/bin/csupdate browser lynx
-
-Dillo is graphical and has no JavaScript implementation; Lynx is text-only and
-has no JavaScript engine. Package availability for NetBSD 11.1 is not guaranteed.
-The browsers are not part of core deployment and sites requiring JS may fail.
-Dillo and Lynx installation do not install Firefox or Chromium. No claim is made that
-all transitive dependencies of the general scientific toolchain lack JS code.
-
-## Optional compatibility tools
-
-As root, after upgrading:
-
-    /usr/local/bin/csupdate browser firefox
-    /usr/local/bin/csupdate terminal
-    /usr/local/bin/csupdate network install
-
-As your ordinary user, reapply the desktop menu with csupdate desktop apply.
-Firefox opens ordinary web pages including your existing ChatGPT account;
-there is no API key or custom account integration. Enter your organization's
-Chatto URL in Firefox; no server address or credentials are bundled.
-Compatibility and binary package availability require on-device testing.
-Use an up-to-date browser and do not disable TLS or browser security features.
-Xfce Terminal is preferred when present; xterm remains a fallback. The network
-manager uses the existing system wpa_supplicant and dhcpcd services, not a new
-network daemon. Read docs/network.md before changing any network settings.
-
-## Short updates and desktop conventions
-
-As root, csupdate upgrade now fetches main, shows the exact commit, commit log
-and changed-file summary, and asks for explicit approval. The full SHA and
---signed forms remain supported. No unattended updates or signature bypass.
-For an old updater that requires a hash, refresh the existing Git checkout as
-your normal user, review it, then use sh install.sh --apply as root in that
-checkout. Alternatively pass the verified full hash once.
-
-The desktop stays Window Maker. See docs/desktop.md for the optional panel,
-file manager, keyboard controls, display diagnostics and rollback procedures.
+After logging back into your ordinary account, run `/usr/local/bin/csupdate init` and `csupdate doctor`. The initializer creates the study directories and preserves existing personal files. See the [desktop guide](desktop.md) for session choices and the [NetBSD upgrade guide](https://www.netbsd.org/docs/guide/en/chap-upgrading.html) for the base system.

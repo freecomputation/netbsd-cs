@@ -16,14 +16,16 @@ install)
     done
     base=usr/local/share/netbsd-cs/offline
     [ ! -e "$base" ] && [ ! -L "$base" ] || exit 1
-    kib=$(stat -f %z /amd64/offline.tar)
+    bytes=$(stat -f %z /amd64/offline.tar)
     available=$(df -kP usr/local/share/netbsd-cs | awk 'NR==2 {print $4}')
-    if [ "${available:-0}" -lt "$((kib / 1024 + 1048576))" ]; then
+    case "$available" in ''|*[!0-9]*) echo 'Cannot determine target free space.' >&2; exit 1;; esac
+    if [ "$available" -lt "$((bytes / 1024 + 1048576))" ]; then
         echo 'Insufficient room for the catalog and installed packages. Use a larger system partition.' >&2
         exit 1
     fi
     echo 'Copying the verified offline package catalog and courses.'
-    tar -xpf /amd64/offline.tar -C usr/local/share/netbsd-cs
+    progress -f /amd64/offline.tar tar -xpf - -C usr/local/share/netbsd-cs
+    echo 'Checking the catalog and installing the foundation. This can take several minutes.'
     chroot /targetroot /bin/sh "/$base/bootstrap.sh" --fresh-sysinst
     ;;
 rootcheck|accounts)

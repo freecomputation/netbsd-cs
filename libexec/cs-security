@@ -21,10 +21,10 @@ for family in inet inet6; do
         if [ "$count" -gt 0 ]; then review "$count $family TCP listeners outside loopback"; else echo "OK      no external $family TCP listeners observed"; fi
     else review "$family TCP status unavailable"; fi
 done
-conf=/usr/local/share/netbsd-cs/offline/pkg_install.conf
-if [ -r "$conf" ]; then
-    echo 'Checking installed packages against the 2026-12-24 snapshot. Run csupdate audit online for current advisories.'
-    pkg_admin -C "$conf" audit || review 'Check package advisories or audit errors above.'
+base=/usr/local/share/netbsd-cs/offline
+if [ -d "$base" ] || [ -L "$base" ] || [ -e /var/db/netbsd-cs/catalog.sha256 ]; then
+    echo 'Checking installed packages against the signed 2026-12-24 snapshot. Run csupdate audit online for current advisories.'
+    sh "$(dirname "$0")/cs-offline" audit || review 'Check package advisories or audit errors above.'
 else
     echo 'Offline advisory snapshot absent. Run csupdate audit as root when online.'
 fi

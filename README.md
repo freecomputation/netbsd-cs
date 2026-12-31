@@ -6,352 +6,82 @@
 
 **A workstation for the study of computation itself.**
 
-NetBSD-CS is an independent Free Computation project built on NetBSD. It brings
-together a native UNIX desktop, programming languages, mathematics, formal
-methods, parallel computing and an offline scientific workspace.
+NetBSD-CS is an independent Free Computation project based on NetBSD 11.1 amd64. A single BIOS installer brings together the base system, a native desktop, a programming laboratory, an offline library and the sources for rebuilding the distribution.
 
-**Development preview — NetBSD 11.1, amd64, BIOS boot.** A community development
-installation has been booted on a ThinkPad T420 with its original Lenovo BIOS.
-The Libreboot X200 and the integrated offline image are still validation targets.
-Chalk, our source-level Window Maker derivative, has run on a development T420
-using a private build. There is no stable release yet.
+**Development preview.** This branch builds a local candidate. No stable image has been published. The Libreboot X200 still needs a physical trial. The previous T420 community report covers an earlier development installation. For an upstream installer, see the [official NetBSD images and checksums](https://cdn.netbsd.org/pub/NetBSD/images/11.1/).
 
-| Start here | Where to go |
+| I want to… | Start here |
 |---|---|
-| Install on a BIOS machine | [Download an installation image](#download-an-installation-image) |
-| Try the native desktop | [Chalk launcher and panel](#chalk-our-native-desktop) |
-| Explore the scientific tools | [Reading Room](research/library.html) and [laboratory catalogue](research/README.md) |
+| Study offline | [Reading Room](research/library.html) · [22 experiments](research/README.md) · [six-week guide](research/experiments.md) |
+| Choose software | [Profiles, tools and advisories](docs/software.md) · [local books](docs/books.txt) · [project sources](docs/projects.txt) |
+| Rebuild a candidate | [Native build and preservation](docs/integrated.md) · [image design](docs/image.md) |
+| Test an installation | [Installation and recovery](docs/install.md) · [Libreboot X200](docs/libreboot.md) |
+| Use the desktop | [Chalk](docs/chalk.md) · [desktop settings](docs/desktop.md) · [networking](docs/network.md) |
+| Maintain an installation | [Security and updates](docs/updates.md) · [release checklist](docs/releases.md) |
 
-## Download an installation image
+## First session
 
-| Image | Download | Status |
-|---|---|---|
-| NetBSD-CS integrated USB image (.img.gz) | [Candidate artifact](https://github.com/freecomputation/netbsd-cs/actions/runs/48454667919/artifacts/16366227942) · [Build record](https://github.com/freecomputation/netbsd-cs/actions/runs/48454667919) | Experimental; image build succeeded, installation not certified |
-| Latest candidate builds | [Candidate image workflow](https://github.com/freecomputation/netbsd-cs/actions/workflows/candidate.yml) | Choose a successful run with the candidate artifact |
-| Official NetBSD 11.1 amd64 BIOS USB image | [Download .img.gz](https://cdn.netbsd.org/pub/NetBSD/images/11.1/NetBSD-11.1-amd64-bios-install.img.gz) · [Official image directory and checksums](https://cdn.netbsd.org/pub/NetBSD/images/11.1/) | Upstream installer; install NetBSD-CS afterward |
-| Permanent releases | [GitHub Releases](https://github.com/freecomputation/netbsd-cs/releases) | Permanent downloads appear here when published |
-
-The candidate artifact is a ZIP containing
-`NetBSD-CS-11.1-amd64-bios-candidate.img.gz`, `SHA512`, and `packages.lock`.
-Sign in to GitHub to download Actions artifacts. The specific candidate above
-expires on **2026-12-17 at 04:35 UTC**; newer successful builds can be found in
-the workflow linked above. Select **netbsd-cs-UNTESTED-candidate**, not
-**offline-bundle**. If no candidate is available, use the official NetBSD image
-and the Git installation procedure below. An Actions build passing is not proof
-that its image installs and boots successfully.
-
-## 1. Prepare the installation USB
-
-You need an amd64 computer with BIOS boot support, a backup of your data,
-a USB drive (at least 16 GB for the integrated candidate), and network access
-for the online installation route.
-
-1. Download one of the images above. For the candidate, extract the ZIP first.
-2. Verify the compressed image against its accompanying checksum. On Linux,
-   in the extracted candidate directory, run `sha512sum -c SHA512`.
-   On other systems, calculate the SHA-512 digest with
-   `openssl dgst -sha512 NetBSD-CS-11.1-amd64-bios-candidate.img.gz`
-   and compare it with SHA512. For the official image, use NetBSD's published
-   checksums and signature verification guidance.
-3. Decompress the .img.gz using an archive utility or `gzip -dk IMAGE.img.gz`
-   (replace IMAGE with the actual filename).
-4. Use a raw USB image writer such as [Raspberry Pi Imager](https://www.raspberrypi.com/software/)
-   with **Use custom**, and select the decompressed .img file.
-   **Writing the image erases the selected USB drive.** Verify its capacity
-   and identity before writing. Do not copy the image as an ordinary file.
-5. Allow the writer to finish verification, then safely eject the USB.
-
-A checksum shipped alongside an unsigned candidate detects corruption but
-does not independently authenticate its publisher. No signed stable image is
-currently supplied by this project. Maintainers can follow the [image publication guide](docs/releases.md) to publish a checked, explicitly experimental candidate as a permanent prerelease.
-
-## 2. Install the operating system
-
-For a normal Lenovo BIOS, select the USB in the boot menu (often F12).
-For an X200 with Libreboot, read the [SeaBIOS boot guide](docs/libreboot.md)
-first. Do not flash or modify your firmware to follow this guide.
-
-1. Boot the installer and choose Install NetBSD.
-2. Select the intended internal disk. **Partitioning or using the entire disk
-   can destroy existing data.** Do not select a disk that contains files you
-   intend to keep.
-3. For a dedicated legacy-BIOS test machine, traditional MBR partitioning
-   and NetBSD BIOS console bootblocks are a known working configuration on
-   the T420. GPT/UEFI and dual-boot configurations require separate planning.
-4. Choose **Full installation** to include the compiler and X11 sets.
-   Use **CD-ROM / DVD / install image media** as the source when the sets
-   are available on the USB.
-5. Set a root password; create an ordinary user and authorize administrative
-   access only if appropriate (for example, membership in wheel for su).
-6. Configure wired or wireless networking and ensure entropy is initialized.
-   If the installer cannot obtain entropy, consult
-   [entropy(7)](https://man.netbsd.org/entropy.7). Do not use a publicly
-   posted random seed or disable security checks.
-7. Finish configuration, remove the USB when prompted to reboot, and log in
-   to the installed system as your ordinary user.
-
-The candidate is intended to provision its core packages offline. The official
-image needs step 3 below. If a candidate fails to install or boot, retain its
-build revision and error output and report the problem; do not repeatedly erase
-the disk. See the [full installation guide](docs/install.md) and
-[official NetBSD guide](https://www.netbsd.org/docs/guide/en/chap-exinst.html).
-
-## 3. Install NetBSD-CS from Git (or initialize an existing candidate)
-
-The current provisioning scripts require NetBSD 11.1 amd64, networking, and
-the compiler and X11 sets. Run commands in a terminal.
-
-Check the installed system:
+Use your ordinary account. Try these commands without a network connection.
 
 ```sh
-uname -r
-uname -m
-git --version
-```
-
-If Git is missing, enter a root shell with `su`, then run:
-
-```sh
-env PKG_PATH=https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/x86_64/11.1/All pkg_add git
-exit
-```
-
-As your **ordinary user**:
-
-```sh
-cd ~
-git clone https://github.com/freecomputation/netbsd-cs.git
-cd netbsd-cs
-sh install.sh --plan
-```
-
-Review the exact checkout, package list and installation scripts before
-granting root access. From that same directory:
-
-```sh
-su
-sh install.sh --apply
-exit
-```
-
-Enter the root password for su and type yes only when you approve the
-displayed revision. If installation fails, resolve the reported error before
-continuing. An existing candidate with a working current csupdate can skip
-the Git bootstrap and proceed to initialization:
-
-```sh
-/usr/local/bin/csupdate init
-/usr/local/bin/csupdate status
-/usr/local/bin/csupdate doctor
-/usr/local/bin/csupdate lab
-```
-
-These commands create your workspace, report the deployed revision, check
-installed tools and run small functional experiments. Existing personal
-configuration is preserved by init.
-
-If csupdate is not on your PATH, use its full path `/usr/local/bin/csupdate`
-throughout this guide.
-
-## 4. Start the desktop
-
-If you are logged into a text console, as your ordinary user run:
-
-```sh
-startx
-```
-
-If you use XDM, its session startup file is ~/.xsession rather than ~/.xinitrc.
-If ~/.xsession does not exist, create it from the initialized configuration:
-
-```sh
-if [ ! -e ~/.xsession ] && [ ! -L ~/.xsession ]; then
-    cp ~/.xinitrc ~/.xsession
-    chmod +x ~/.xsession
-fi
-```
-
-Log out and back in to XDM. Never start the desktop as root. If a personal
-session file already exists, review it rather than overwrite it.
-
-Once Window Maker is running:
-
-```sh
-csupdate desktop apply
-csupdate controls apply
-```
-
-Restart Window Maker or log out and back in. Use **Windows+Space** or
-right-click the desktop to open the application menu. Use Alt+F4 to close,
-Alt+F10 to maximize, and Alt+F8 to enter keyboard move/resize (Ctrl+arrow to resize on stock Window Maker).
-The R/M persistent resize/move mode belongs to the experimental Chalk source
-derivative, not the stock binary. See [desktop conventions](docs/desktop.md).
-
-## 5. Optional everyday applications
-
-These are separately installed so missing packages cannot block the core
-workstation. In a root shell:
-
-```sh
-su
-csupdate browser firefox
-csupdate browser dillo
-csupdate browser lynx
-csupdate terminal
-csupdate network install
-csupdate desktop install
-exit
-```
-
-Choose only the applications you need. Approve each package transaction after
-review. Firefox, Dillo and Lynx are available as optional browsers.
-Ledger uses native XTerm and Bash. Press **Tab** to complete commands and
-paths. Try typing `csupdate chalk bu` or `csupdate lab ins` and pressing Tab.
-The workstation includes Bash completion scripts for tools such as Git.
-On an older installation, run `csupdate terminal` as root to add them.
-The optional tint2 panel and PCManFM file manager are transitional components,
-not the final Chalk desktop architecture.
-
-As your ordinary user, use `csupdate desktop menu` to refresh the application
-menu. Open **Files** for PCManFM or run `tint2` from a terminal if you installed
-the optional desktop tools. The Wi-Fi manager uses existing NetBSD services.
-See [network setup](docs/network.md) for control-socket permissions and
-connection recovery.
-
-## 6. Use your scientific workstation
-
-Your personal files are organized under `~/computation`:
-
-```text
-algorithms/         architecture/       operating-systems/
-languages/          mathematics/        formal-methods/
-parallel-computing/ networking/         cryptography/
-papers/
-```
-
-The installed scientific profile includes C/C++, Git, Emacs, Python, Rust,
-OCaml, Common Lisp, Scheme, Lua, Maxima, Octave, PARI/GP, Z3, Open MPI,
-Graphviz and SQLite. Package availability depends on the configured repository.
-Open **Research → Reading Room** from the desktop menu, or run
-`csupdate launch reading-room`. With Dillo, Firefox or Lynx installed, the
-Reading Room opens locally and links to the handbook, source examples and
-online references. Without a browser, Ledger opens the text catalogue.
-
-```sh
+csupdate status
+csupdate doctor
+csupdate security
+csupdate read
 csupdate lab --list
-csupdate lab insertion invariant
+csupdate lab paths machine frames
 csupdate lab
 ```
 
-The runner reports passed and failed experiments and missing tools. Run
-`csupdate resources` to locate the bundled sources, then copy exercises into
-your personal workspace before editing.
+`csupdate read` opens the terminal library. Choose a number or use `csupdate read guide` to open a title directly. Press `q` to return. `csupdate books` and `csupdate projects` locate the offline collection. The same tour is in `~/START-HERE.txt`.
 
-## 7. Update and maintain NetBSD-CS
-
-Check for an update as an ordinary user:
+The initial foundation includes 20 runnable experiments. The workstation profile adds Python bisection and PARI/GP. `csupdate lab --all` requires every experiment. To edit a program, copy it to your own workspace first.
 
 ```sh
-csupdate check
+src=$(csupdate resources)
+cd ~/computation/algorithms
+cp -i "$src/algorithms/paths.c" .
+cc -std=c99 -Wall -Wextra paths.c -o paths
+./paths
 ```
 
-Apply a reviewed update as root:
+## Installation media
+
+The native builder runs as an ordinary user on NetBSD 11.1 amd64. With a complete verified input cache and the four pinned local component builds, use a clean checkout and a fresh output directory outside it.
 
 ```sh
-su
-csupdate upgrade
-exit
+python3.13 -B build/native/workstation.py build ../cache ../candidate
+(cd ../candidate && cksum -a SHA256 -c SHA256)
 ```
 
-No manual commit hash is needed with the current updater. It displays the exact
-revision, commit history and changed-file summary before asking for approval.
-Review the source before typing yes: this is an unsigned development channel.
-Explicit full-SHA and signed update modes remain available; see
-[update security and maintenance](docs/updates.md).
+The result is a 7 GiB raw BIOS image. Use the [full build instructions](docs/integrated.md) for initial acquisition, trusted inputs, component compilation and a second independent build. Keep artifacts and the preservation copy private during review. The older cross-build workflow produces a different image.
 
-If an older updater requires a SHA, refresh a trusted existing Git checkout
-with `git pull --ff-only` as your ordinary user (or clone it as in step 3),
-review the code, then run `sh install.sh --apply` as root from the checkout.
-This installs the newer updater without manually entering a hash.
+**Test on a blank virtual disk first.** The installer is for a fresh installation. It can erase the destination after confirmation. Choose Full installation, set the root password and add an ordinary user. The default is outside `wheel`. Power off, remove the installation medium, then boot the new disk. Use the local root console for administration. The [hardware guide](docs/install.md) covers recovery and physical qualification.
 
-Useful commands:
+## Software and security
 
-| Command | Run as | Purpose |
-|---|---|---|
-| csupdate status | User | Active revision and base OS |
-| csupdate doctor | User | Installed tools and hardware |
-| csupdate lab [LAB ...] | User | Run all or selected scientific experiments |
-| csupdate graphics | User | Read-only X11 graphics diagnostics |
-| csupdate network status | User | Interfaces, routes and Wi-Fi status |
-| csupdate controls safe | User | Conservative outline move/resize |
-| csupdate controls restore | User | Restore original Window Maker controls |
-| csupdate desktop restore | User | Restore original desktop menu/style |
-| csupdate packages | Root | Review and upgrade pkgsrc packages |
-| csupdate audit | Root | Check installed packages for known vulnerabilities |
-| csupdate rollback | Root | Switch to previous project revision |
-| csupdate system | User | Base NetBSD update instructions |
-| csupdate help | User | Complete command list |
+The image contains 746 distinct package archives across eight overlapping profiles, plus the NetBSD sets, source archives, project kits and books. The 46-package foundation has no matches in the signed advisory snapshot dated 24 December 2026. Other profiles have [known matches](docs/software.md). The package archive lock records exact bytes. Review package provenance, current advisories and redistribution terms before use or publication.
 
-Project rollback does not downgrade packages, the base OS, or personal desktop
-settings. Back up before major changes. Never disable TLS verification,
-clear a TPM, or flash firmware to work around a package or installer failure.
+```sh
+csupdate offline
+csupdate offline show languages
+csupdate offline verify
+```
 
-## Chalk: our native desktop
+After review, the local administrator can run `csupdate offline install languages` or `csupdate offline install extended`. An installation with advisory matches stops for review. Keep the base system and packages current separately. Use `csupdate security` as root for a full local check and `csupdate audit` once deliberately connected. Read the [maintenance guide](docs/updates.md) before changing repositories or updating project code.
 
-Use **Windows+Space** for the application menu. In the Chalk build, the dash
-button minimizes a window and the square beside Close maximizes it or restores
-its previous size. Open **Image Viewer** from the menu or run
-`csupdate launch images "/path/to/image.png"` to open a local image in Viewnior.
+The image starts with remote login and automatic networking disabled. GENERIC remains the default kernel. The MT7921U test kernels, Linux Communicator guest setup and the NetBSD Codex port are optional. The CLI lacks a native command sandbox. Use a disposable isolated account for testing. The installer never supplies login credentials or grants consent to a service.
 
-The workstation includes DejaVu and Noto fonts with wide script coverage,
-CJK glyphs, and color emoji. Chalk uses Pango for text layout and font fallback
-in title bars and the panel. Emoji appearance in other apps depends on their
-renderers.
+## Desktop
 
-From a running Window Maker session, run `csupdate chalk ui` as your ordinary
-user to build the X11 components. Open the launcher with
-`csupdate launch launcher` or with **Ctrl+Alt+Space** after applying the Chalk
-menu. Try searching for `research`, `number theory`, or `wifi`. Run
-`csupdate panel` to open the task and status panel.
+On a graphics console, `startx` opens xterm and twm with the foundation profile. The workstation profile adds stock Window Maker. Run `csupdate launch reading-room` for the library, `csupdate terminal` for Ledger, or `csupdate chalk help` for the optional private Chalk build. Review the desktop profile separately for browsers, a file manager and additional viewers. Preserve your existing session files when testing.
 
-Chalk is a maintained source-level derivative of Window Maker 0.96.0.
-Its first C changes add larger resize targets, predictable double-click
-maximize and persistent keyboard resize. The patched source can be prepared
-with `csupdate chalk source` by an ordinary user. The experimental
-`csupdate chalk build` command attempts a native build into a private directory
-without altering the running desktop. Use `csupdate chalk enable` to select a
-completed private build for the next login and `csupdate chalk disable` to
-return to stock. Existing Chalk users should rebuild with `csupdate chalk build`,
-run `csupdate chalk ui`, then run `csupdate chalk enable` and log back in.
-Use `csupdate desktop menu` for the refreshed menu and `csupdate controls apply`
-to set Windows+Space in existing preferences. This is experimental; do not
-overwrite the system Window Maker.
-See the [Chalk architecture and validation plan](docs/chalk.md).
+## Development
 
-We aim to own the desktop interaction model, task switcher, launcher, settings,
-session and status interfaces while preserving native UNIX interoperability.
-No browser engine, Electron or unrelated desktop environment is required by
-the core desktop. Modern browsers are available by choice.
+Run `sh tests/check.sh` with Python 3.12 or 3.13, a C compiler, Bash and the X11, Cairo and Pango development files. The host suite covers scripts, lab output, deliberately incorrect results, archive safety, disk geometry, library links and package profile selection. Validate a real installation separately using the [guest test procedure](docs/install.md).
 
-## Development and support
+For an existing NetBSD 11.1 installation, `sh install.sh --plan` shows the Git provisioning plan. That route requires a separately reviewed administrative checkout and a matching package repository. It does not recreate the offline collection. New installations should use the native image once qualified.
 
-- [Report an issue](https://github.com/freecomputation/netbsd-cs/issues/new):
-  include hardware model, relevant build revision, steps to reproduce,
-  and sanitized diagnostic output. Never include passwords or Wi-Fi secrets.
-- [CI and image builds](https://github.com/freecomputation/netbsd-cs/actions)
-- [Integrated image builder](docs/integrated.md) and [offline bundle](docs/offline.md)
-- [Image build design](docs/image.md) and [Libreboot compatibility](docs/libreboot.md)
+## Licensing
 
-Release gates include offline VM installation, boot from the installed disk,
-scientific toolchain tests, real hardware networking/graphics, and suspend/resume.
-The X200 Libreboot path and Chalk desktop integration on NetBSD hardware remain
-validation targets. Host CI also exercises launcher interaction in a virtual
-X11 display.
-
-## License
-
-Independent NetBSD-CS code and original documentation: [BSD-2-Clause](LICENSE).
-Chalk's Window Maker derivative patches: GPL-2.0-or-later, with upstream
-copyright notices preserved; see [Chalk notice](config/chalk/NOTICE).
-NetBSD, pkgsrc and third-party software retain their respective licenses.
-NetBSD-CS is an independent project, not affiliated with the NetBSD Foundation.
+See [LICENSE](LICENSE) for original project code. Third-party materials retain their own terms. The [Chalk changes](config/chalk/NOTICE) use GPL-2.0-or-later. Keep the book credits, NetBSD notices, package licenses, firmware terms and corresponding sources with any permitted distribution. See the [release review](docs/releases.md) before sharing an image.

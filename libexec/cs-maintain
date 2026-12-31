@@ -73,7 +73,7 @@ upgrade() {
     repo_git show --no-patch --format=fuller "$requested"
     printf 'Review https://github.com/freecomputation/netbsd-cs/commit/%s\n' "$requested"
     repo_git diff --stat "$installed" "$requested"
-    confirm "Apply revision $requested and install any newly required packages?"
+    confirm "Apply project revision $requested while keeping the installed package profile?"
     mkdir "$temp/source"
     repo_git archive --format=tar "$requested" > "$temp/source.tar"
     tar -xf "$temp/source.tar" -C "$temp/source"
