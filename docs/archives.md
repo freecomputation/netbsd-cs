@@ -43,9 +43,21 @@ The builder hashes `+CONTENTS`, `+BUILD_INFO` and `+BUILD_VERSION` from each ver
 python3.13 -IBS tests/package-builds.py
 # On a guest installed from this revision
 csupdate offline builds
+csupdate offline programs
 csupdate security
 ```
 
 `csupdate offline builds` checks all locked profiles, directory and metadata ownership, file types, modes and registration digests. It uses NetBSD `mtree` in physical, read-only mode and treats output about missing files as failure even when `mtree` exits successfully. The check expects the stock `/usr/pkg/pkgdb` layout. A changed registration after an intentional online update needs reconciliation with a newly reviewed catalog. Avoid forcing a downgrade.
 
-The PaX notices describe the original archived programs before installation. Inspect installed executables separately with `paxctl`. Check actual installed files with `pkg_admin check` and independent copies of the matching archives. The registration check excludes files outside the selected package records, extra installed software and local configuration. It cannot establish that the running system is trustworthy.
+The registration check excludes program contents, extra installed software and local configuration. Use `pkg_admin check` and independent copies of the matching archives for broader checks. A local check cannot establish that the running system is trustworthy.
+
+## Check programs with PaX exceptions
+
+`csupdate offline programs` repeats the registration check, then checks installed files from seven packages with explicit PaX exceptions. The full selection has 96 such files. All 96 disable mprotect restrictions and three also disable ASLR. The command checks ownership, permissions and physical paths under `/usr/pkg`, compares grouped SHA-256 digests against the reviewed archives, and reads the embedded flags using `paxctl`. It runs as an ordinary user and never launches a checked binary. A match confirms the expected exceptions. It leaves the protection settings unchanged.
+
+A different digest or setting requires investigation. Review intentional updates and installation hooks before deciding whether to replace software. To independently check the groups, use the verified review directory containing `seed/packages.sha256`, `seed/cache/pkg` and `validation/program-settings.tsv`.
+
+```sh
+python3.13 -IBS tests/program-check.py
+python3.13 -IBS tests/protected-programs.py /absolute/path/to/review
+```

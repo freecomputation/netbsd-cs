@@ -1,0 +1,53 @@
+#!/bin/sh
+# Check the 96 files with reviewed PaX exceptions in the locked package builds.
+# No program in /usr/pkg is executed. Expected groups come from tests/protected-programs.py.
+set -efu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin LC_ALL=C
+umask 077
+[ "$#" -gt 0 ] || exit 2
+fail() { echo "$*" >&2; exit 1; }
+work=$(mktemp -d /tmp/cs-programs.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+cat "$@" >"$work/selection"
+[ ! -L /usr/pkg ] && [ "$(stat -f '%u:%Lp' /usr/pkg)" = '0:755' ] || fail 'Unsafe package prefix.'
+cd /usr/pkg
+checked=0
+seen=' '
+check_file() {
+    dir=${1%/*}
+    while [ -n "$dir" ]; do
+        case "$seen" in *" $dir "*) break;; esac
+        [ -d "$dir" ] && [ ! -L "$dir" ] || fail "Unsafe directory $dir"
+        case $(stat -f '%u:%Lp' "$dir") in 0:[57][15][15]) ;; *) fail "Unsafe directory mode or owner $dir";; esac
+        seen="$seen$dir "
+        case "$dir" in */*) dir=${dir%/*};; *) break;; esac
+    done
+    [ -f "$1" ] && [ ! -L "$1" ] && [ "$(stat -f '%u:%Lp' "$1")" = '0:755' ] || fail "Unsafe program $1"
+}
+while read -r package flags expected paths; do
+    grep -Fqx "$package" "$work/selection" || continue
+    set -- $paths
+    for file do check_file "$file"; done
+    cksum -a SHA256 "$@" >"$work/list"
+    [ "$(cksum -q -a SHA256 "$work/list")" = "$expected" ] || fail "Program contents differ for $package"
+    for file do
+        paxctl "$file" >"$work/status"
+        actual=$(awk '/explicit disable$/ {
+            if ($1=="m:") m++; else if ($1=="a:") a++; else other++
+        } END {if (m==1 && a<=1 && !other) print (a ? "am" : "m")}' "$work/status")
+        [ "$actual" = "$flags" ] || fail "Different PaX settings for $file"
+    done
+    checked=$((checked+$#))
+    printf 'Matched %s files in %s.\n' "$#" "$package"
+done <<'PROGRAMS'
+firefox-160.0.1nb2 m 9b0d54d39dcd7f75cd8e330729f364a268c84d12c670b35e330351f74c42d7c4 lib/firefox/firefox lib/firefox/firefox-bin
+ghc-9.10.3 am 076dbd1108449d79446379112741ea2bdd6edcf0b8c9caf0f133c43eacc41dfc lib/ghc-9.10.3/bin/ghc-iserv-ghc-9.10.3 lib/ghc-9.10.3/bin/ghc-iserv-prof-ghc-9.10.3
+openjdk21-1.21.0.12.8nb6 m e5f67891c2f8adbafa501007d10edc0f92e213f9e51591a18fe11b1cc7081a47 java/openjdk21/bin/jar java/openjdk21/bin/jarsigner java/openjdk21/bin/java java/openjdk21/bin/javac java/openjdk21/bin/javadoc java/openjdk21/bin/javap java/openjdk21/bin/jcmd java/openjdk21/bin/jconsole java/openjdk21/bin/jdb java/openjdk21/bin/jdeprscan java/openjdk21/bin/jdeps java/openjdk21/bin/jfr java/openjdk21/bin/jimage java/openjdk21/bin/jinfo java/openjdk21/bin/jlink java/openjdk21/bin/jmap java/openjdk21/bin/jmod java/openjdk21/bin/jps java/openjdk21/bin/jrunscript java/openjdk21/bin/jshell java/openjdk21/bin/jstack java/openjdk21/bin/jstat java/openjdk21/bin/jstatd java/openjdk21/bin/jwebserver java/openjdk21/bin/keytool java/openjdk21/bin/rmiregistry java/openjdk21/bin/serialver java/openjdk21/lib/jspawnhelper java/openjdk21/lib/libattach.so java/openjdk21/lib/libawt.so java/openjdk21/lib/libawt_headless.so java/openjdk21/lib/libawt_xawt.so java/openjdk21/lib/libdt_socket.so java/openjdk21/lib/libextnet.so java/openjdk21/lib/libfontmanager.so java/openjdk21/lib/libinstrument.so java/openjdk21/lib/libj2gss.so java/openjdk21/lib/libj2pcsc.so java/openjdk21/lib/libj2pkcs11.so java/openjdk21/lib/libjaas.so java/openjdk21/lib/libjava.so java/openjdk21/lib/libjavajpeg.so java/openjdk21/lib/libjawt.so java/openjdk21/lib/libjdwp.so java/openjdk21/lib/libjimage.so java/openjdk21/lib/libjli.so java/openjdk21/lib/libjsig.so java/openjdk21/lib/libjsound.so java/openjdk21/lib/liblcms.so java/openjdk21/lib/libmanagement.so java/openjdk21/lib/libmanagement_agent.so java/openjdk21/lib/libmanagement_ext.so java/openjdk21/lib/libmlib_image.so java/openjdk21/lib/libnet.so java/openjdk21/lib/libnio.so java/openjdk21/lib/libprefs.so java/openjdk21/lib/librmi.so java/openjdk21/lib/libsplashscreen.so java/openjdk21/lib/libsyslookup.so java/openjdk21/lib/libverify.so java/openjdk21/lib/libzip.so java/openjdk21/lib/server/libjsig.so java/openjdk21/lib/server/libjvm.so
+qemu-11.1.4nb2 m 6f4d260dd8ea7097669c25236b7cfe7b074656be013b393cd56997284fb4933f bin/qemu-system-aarch64 bin/qemu-system-alpha bin/qemu-system-arm bin/qemu-system-hppa bin/qemu-system-i386 bin/qemu-system-loongarch64 bin/qemu-system-m68k bin/qemu-system-microblaze bin/qemu-system-mips bin/qemu-system-mips64 bin/qemu-system-mips64el bin/qemu-system-mipsel bin/qemu-system-or1k bin/qemu-system-ppc bin/qemu-system-ppc64 bin/qemu-system-riscv32 bin/qemu-system-riscv64 bin/qemu-system-s390x bin/qemu-system-sh4 bin/qemu-system-sh4eb bin/qemu-system-sparc bin/qemu-system-sparc64 bin/qemu-system-tricore bin/qemu-system-x86_64 bin/qemu-system-xtensa bin/qemu-system-xtensaeb
+ruby34-3.4.13 m 71f86bb590f8b9e2309c1565600cb49dc4c0f93decb95b86b5a88a52c3793c20 bin/ruby34
+sbcl-2.6.11 m d16bdff04b5fc25dec689ee25d470f7c9af0c7bf1709e0909f1db5a22d9293db bin/sbcl
+smlnj-110.99.9 am a7bf5ee805b9bbd3f36689b274de7551fe5bea2cd6cb2698f28ae4e7bbd5fbbb lib/smlnj/bin/.run/run.amd64-netbsd
+PROGRAMS
+[ "$checked" -gt 0 ] || fail 'No reviewed programs selected.'
+printf 'Verified contents, permissions and PaX exceptions for %s installed files.\n' "$checked"

@@ -40,6 +40,7 @@ list)
     done
     echo 'Search with csupdate offline find WORD. Review with csupdate offline show NAME.'
     if [ -d guide ]; then echo 'Search by subject with csupdate offline guide WORD.'; fi
+    echo 'Use csupdate offline builds for registrations and csupdate offline programs for PaX exceptions.'
     echo 'The advisory snapshot is dated 2026-12-24.'
     echo 'Use csupdate books and csupdate projects for the offline collection.'
     exit 0;;
@@ -63,7 +64,7 @@ books|projects)
     metadata "$1/README.txt"
     cat "$1/README.txt"
     exit 0;;
-builds)
+builds|programs)
     [ "$#" = 1 ] || exit 2
     metadata packages.builds
     for lock in "$state"/*.lock; do
@@ -73,7 +74,9 @@ builds)
         metadata "profiles/$group.list"
         cmp -s "$lock" "profiles/$group.list" || fail "Unexpected package list for $group"
     done
-    exec sh "$here/cs-builds" packages.builds "$state"/*.lock;;
+    sh "$here/cs-builds" packages.builds "$state"/*.lock
+    if [ "$1" = programs ]; then exec sh "$here/cs-programs" "$state"/*.lock; fi
+    exit 0;;
 audit)
     [ "$#" = 1 ] || exit 2
     metadata pkg_install.conf audit/pkg-vulnerabilities audit/pkgsrc-security.gpg
