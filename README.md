@@ -10,4 +10,15 @@
 | Test the installation and a real Linux peer in isolation | [Guest tests](reproduction/qa/README.md) and [peer tests](reproduction/PEER.md) |
 | Review software, planned work and security | [Workstation](DISTRIBUTION.md), [development cycle](reproduction/CYCLE.md) and [host checks](reproduction/host/README.md) |
 
+## Check a private copy before restoring
+
+Use a trusted checkout on NetBSD 11.1 and a manifest digest saved independently at backup time. Set `directory` to the absolute path of one `sources` or `inputs` snapshot and `pin` to the SHA-256 of its top-level `SHA256` file.
+
+```sh
+python3.13 -IBS reproduction/test-copy.py
+python3.13 -IBS reproduction/check-copy.py "$directory" "$pin"
+```
+
+The [standalone check](reproduction/check-copy.py) reads the manifest and files without running code from the snapshot. It checks ownership, private permissions, contents and completeness. It rejects shared files, links and extra entries. Use directories with mode 0700 and files with mode 0600 or 0700. After this check, run the [offline restore](reproduction/BACKUP.md#restore-offline) to test Git history, signatures and rebuilding.
+
 Keep private files, keys, logs, binaries, packages and guest drives outside Git. This source backup is for development. Review current advisories, physical hardware and redistribution rights before release.
