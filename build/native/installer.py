@@ -5,6 +5,7 @@ import re
 import subprocess
 
 import accounts
+import formatter
 from disk import EPOCH
 import inputs
 
@@ -108,8 +109,9 @@ letters, digits or underscores. Use at most 16 characters.}
 def build(cache, work):
     work.mkdir(mode=0o700)
     parts = {'src.tgz': ['usr.sbin/Makefile.inc', 'usr.sbin/sysinst', 'sbin/gpt', 'sbin/fsck',
+                         'sbin/Makefile.inc', 'sbin/newfs', 'sbin/mount', 'sbin/disklabel',
                          'distrib/notes/common/legal.common'],
-             'syssrc.tgz': ['sys/conf/osrelease.sh', 'sys/sys/param.h']}
+             'syssrc.tgz': ['sys/conf/osrelease.sh', 'sys/sys/param.h', 'sys/ufs/ffs', 'sys/ufs/ufs']}
     for name, paths in parts.items():
         archive = cache/'src'/name
         inputs.check(archive, inputs.SOURCES[name], 'sha512')
@@ -126,4 +128,4 @@ def build(cache, work):
     binary = arch/'sysinst'
     if str(work.resolve()).encode() in binary.read_bytes():
         raise ValueError('build path embedded in sysinst')
-    return binary
+    return binary, formatter.build(src)

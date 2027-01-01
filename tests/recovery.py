@@ -57,7 +57,7 @@ class Recovery(unittest.TestCase):
                         'commit', '-q', '--allow-empty', '-m', msg)
         self.rev = recover.git(self.repo, 'rev-parse', 'HEAD').decode().strip()
         put(self.stage/'REVISION', (self.rev+'\n').encode())
-        for name in ('etc/netbsd-cs/target.sh', 'usr/sbin/sysinst'):
+        for name in ('etc/netbsd-cs/target.sh', 'sbin/newfs', 'usr/sbin/sysinst'):
             put(self.medium/name, name.encode())
         for name, target in recover.DIRECT.items():
             if name.startswith('amd64/binary/'):
@@ -99,6 +99,12 @@ class Recovery(unittest.TestCase):
         required.update('projects/'+s+'.tar' for s in inputs.PROJECTS)
         required.update('sets/'+s+'.tar.xz' for s in media.SETS)
         self.assertEqual(required, set(recover.DIRECT.values()) | set(recover.PACKED.values()))
+
+    def test_changed_formatter(self):
+        (self.medium/'sbin/newfs').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'installer checksum failed for sbin/newfs'):
+            self.restore()
+        self.assertFalse(self.dest.exists())
 
     def test_bad_manifest(self):
         lines = self.index.read_text().splitlines(keepends=True)

@@ -51,7 +51,7 @@ def preserve(cache, work, root, repo, copy_file):
 
 
 def manifest(medium):
-    expected = set(DIRECT) | {'etc/netbsd-cs/target.sh', 'usr/sbin/sysinst', 'amd64/offline.tar',
+    expected = set(DIRECT) | {'etc/netbsd-cs/target.sh', 'sbin/newfs', 'usr/sbin/sysinst', 'amd64/offline.tar',
                               'amd64/rebuild/commit', 'amd64/rebuild/REVISION', 'amd64/rebuild/recover.py'}
     records = {}
     for line in (medium/'etc/netbsd-cs/INSTALL.SHA256').read_text().splitlines():

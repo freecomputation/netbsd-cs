@@ -74,7 +74,8 @@ def make_spec(work):
             print(f'./{name} type={kind} uname=root gname=wheel mode={mode}', file=spec)
 
 
-def stage(cache, work, binary, archive):
+def stage(cache, work, binaries, archive):
+    sysinst, newfs = binaries
     root = work/'root'
     root.mkdir()
     for file, expected in set_pins(cache).items():
@@ -96,11 +97,14 @@ def stage(cache, work, binary, archive):
     (root/'boot.cfg').write_text(BOOT)
     (root/'etc/fstab').touch()
     (root/'usr/sbin/sysinst').unlink()
-    shutil.copyfile(binary, root/'usr/sbin/sysinst')
+    shutil.copyfile(sysinst, root/'usr/sbin/sysinst')
+    # Break the hard link to mount_mfs in the staging tree only.
+    (root/'sbin/newfs').unlink()
+    shutil.copyfile(newfs, root/'sbin/newfs')
     (root/'etc/rc').unlink()
     shutil.copyfile(HERE/'startup.sh', root/'etc/rc')
     shutil.copyfile(HERE/'target.sh', root/'etc/netbsd-cs/target.sh')
-    files = [root/'usr/sbin/sysinst', root/'etc/netbsd-cs/target.sh']
+    files = [root/'sbin/newfs', root/'usr/sbin/sysinst', root/'etc/netbsd-cs/target.sh']
     for file in set_pins(cache):
         path = root/'amd64/binary/sets'/file
         copy_file(cache/'sets'/file, path)
