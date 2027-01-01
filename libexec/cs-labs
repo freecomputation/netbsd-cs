@@ -30,11 +30,28 @@ checkpoint offline theseus-ccm Suspend and resume a computation
 client offline lc Local command transport test
 LABS
 }
+extras() {
+    printf '%s\n' 'Extra exercises for an ordinary account' \
+        'csupdate lab --extra languages [NAME ...]   languages profile' \
+        '  ruby tcl ocaml sml prolog hare idris java haskell go' \
+        'csupdate lab --extra mpi                    workstation profile' \
+        'Review prerequisites and warnings with csupdate offline show PROFILE.'
+}
 case "${1:-}" in
     -h|--help)
         printf '%s\n' 'Usage: csupdate lab [LAB ... | --list | --all]' \
-            'Run the installed profile, select experiments by ID, or require every experiment.'
+            'Run the installed profile, select experiments by ID, or require all 22 labs.'
+        extras
         exit 0;;
+    --extra)
+        shift
+        if [ "$#" = 0 ]; then extras; exit 0; fi
+        exercise=$1; shift
+        case "$exercise" in
+            languages) exec /bin/sh "$root/research/languages/compare.sh" "$@";;
+            mpi) exec /bin/sh "$root/research/parallel-computing/mpi.sh" "$@";;
+            *) extras >&2; exit 2;;
+        esac;;
     --list)
         [ "$#" -eq 1 ] || exit 2
         catalog | while read -r lab profile tool title; do

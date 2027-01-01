@@ -27,6 +27,7 @@ done
 if initial_provision online existing "$state"; then exit 1; fi
 echo 'Profile preservation checks passed.'
 find_tool=$PWD/libexec/cs-find
+guide_tool=$PWD/libexec/cs-guide
 (
     cd "$state"
     mkdir profiles
@@ -46,8 +47,31 @@ find_tool=$PWD/libexec/cs-find
         if sh "$find_tool" "$word" >out 2>/dev/null; then exit 1; else [ "$?" = 2 ]; fi
         [ ! -s out ]
     done
+    mkdir guide
+    printf 'name\tpkgsrc\tprofiles\tadvisory_matches\tlicense\tarchive_bytes\tinstalled_bytes\tsha256\tdescription\n' >guide/inventory.tsv
+    printf 'foo-1\tlang/foo\tone,two\t0\tMIT\t1\t2\tx\tSmall language\nbar+-2\tmath/bar+\ttwo\t3\tMIT\t3\t4\ty\tLinear algebra\n' >>guide/inventory.tsv
+    sh "$guide_tool" 'linear ALGEBRA' >out
+    grep -Fxq 'bar+-2  math/bar+  [package advisory]' out
+    grep -Fxq '   Profiles two*' out
+    sh "$guide_tool" 'LANG/foo' >out
+    grep -Fxq 'foo-1  lang/foo' out
+    grep -Fxq '   Profiles one two*' out
+    for word in '.*' '\t' '$(false)'; do
+        if sh "$guide_tool" "$word" >out; then exit 1; else [ "$?" = 1 ]; fi
+    done
+    for word in '' "$(printf 'a\rb')" "$(printf '%081d' 0)"; do
+        if sh "$guide_tool" "$word" >out 2>/dev/null; then exit 1; else [ "$?" = 2 ]; fi
+        [ ! -s out ]
+    done
 )
 echo 'Package search checks passed.'
+sh libexec/cs-labs "$PWD" --extra >"$state/extras"
+grep -q 'languages profile' "$state/extras"
+grep -q 'workstation profile' "$state/extras"
+for extra in '../paths' languages mpi; do
+    if sh libexec/cs-labs "$PWD" --extra "$extra" invalid >"$state/invalid" 2>&1; then exit 1; else [ "$?" = 2 ]; fi
+done
+echo 'Optional exercise selection checks passed.'
 python=$(command -v python3.13 || command -v python3)
 "$python" -B - <<'PY'
 import sys

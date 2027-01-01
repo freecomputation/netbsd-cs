@@ -39,9 +39,20 @@ list)
         printf '%-15s %4d packages %4d advisories\n' "$group" "$packages" "$warnings"
     done
     echo 'Search with csupdate offline find WORD. Review with csupdate offline show NAME.'
+    if [ -d guide ]; then echo 'Search by subject with csupdate offline guide WORD.'; fi
     echo 'The advisory snapshot is dated 2026-12-24.'
     echo 'Use csupdate books and csupdate projects for the offline collection.'
     exit 0;;
+guide)
+    [ "$#" -le 2 ] || exit 2
+    trusted_dir guide || fail 'The guide requires a matching native image. Try csupdate offline find WORD.'
+    metadata guide/index.html guide/inventory.tsv profiles/*.list profiles/*.audit
+    if [ "$#" = 1 ]; then
+        echo "$base/guide/index.html"
+        echo 'Open the file locally or run csupdate offline guide WORD to search descriptions.'
+        exit 0
+    fi
+    exec sh "$here/cs-guide" "$2";;
 find)
     [ "$#" = 2 ] || exit 2
     metadata packages.tsv profiles/*.list profiles/*.audit

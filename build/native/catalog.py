@@ -6,6 +6,7 @@ import subprocess
 import tarfile
 
 import disk
+import guide
 import inputs
 import media
 import registry
@@ -130,6 +131,7 @@ def populate(cache, work, components):
     shutil.copyfile(work/'sysinst/usr/src/distrib/notes/common/legal.common', stage/'sources/legal.common')
     books(cache, stage)
     projects(cache, stage, components)
+    guide.generate(stage, stage/'guide')
     paths = [p for p in stage.rglob('*') if p.is_file() and p.parent != stage/'All']
     media.checksums(stage, paths, stage/'SHA256')
     print(f'{revision} with {len(names)} offline packages', flush=True)

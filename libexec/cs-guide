@@ -1,0 +1,25 @@
+#!/bin/sh
+# Called from cs-offline after checking the inventory and advisory records.
+set -eu
+export LC_ALL=C
+[ "$#" = 1 ] && [ "${#1}" -le 80 ] || exit 2
+case "$1" in ''|*[![:print:]]*) echo 'Supply a printable search phrase.' >&2; exit 2;; esac
+# Read the literal phrase from the environment. No pattern or escape expansion.
+CS_QUERY=$1 awk '
+    BEGIN {query=tolower(ENVIRON["CS_QUERY"]); FS="\t"}
+    FILENAME ~ /[.]audit$/ {
+        profile=FILENAME
+        sub(/^profiles\//,"",profile)
+        sub(/[.]audit$/,"",profile)
+        warned[profile]=1
+        next
+    }
+    FNR==1 {next}
+    index(tolower($1),query) || index(tolower($2),query) || index(tolower($9),query) {
+        if (!found++) print "* Profile has advisories. Review with csupdate offline show NAME."
+        printf "%s  %s%s\n   %s\n   Profiles",$1,$2,($4+0 ? "  [package advisory]" : ""),$9
+        n=split($3,names,",")
+        for (i=1;i<=n;i++) printf " %s%s",names[i],(warned[names[i]] ? "*" : "")
+        print ""
+    }
+    END {if (!found) {print "No matching package in the offline guide."; exit 1}}' profiles/*.audit guide/inventory.tsv

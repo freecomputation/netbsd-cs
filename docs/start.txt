@@ -33,9 +33,17 @@ individual package warning appears beside the package name.
 
     csupdate offline
     csupdate offline find ocaml
-    csupdate offline find math/ | less
+    csupdate offline guide 'linear algebra'
+    csupdate offline guide
     csupdate offline show languages
     csupdate read software
+
+The guide command without a search phrase prints the local HTML path.
+For an extra exercise, compare the sum of 1 through 100 across languages
+or with the threads lab. Check prerequisites with csupdate lab --extra.
+
+    csupdate lab --extra languages ruby tcl prolog
+    csupdate lab --extra mpi
 
 The directory /usr/local/share/netbsd-cs/offline holds the installation
 catalog. Use csupdate offline verify to check it. For a complete check of
@@ -44,8 +52,12 @@ a fresh foundation installation before adding packages, run
     sh /usr/local/share/netbsd-cs/offline/dist/tests/installed.sh
 
 Use a local root login for administration. A user outside wheel cannot
-switch to root with su. Run csupdate security again as root. Review the
-advisory dates before installing packages. Offline data ages. Check the
-NetBSD security notices and run csupdate audit once connected. Set a unique
-hostname before enabling networking. Keep the system offline until you have
-reviewed the defaults. Leave GENERIC available as a boot option.
+switch to root with su. Run csupdate security again as root. The command
+csupdate verify-base --quick checks the GENERIC kernel and set lists.
+Omit --quick to check static files as well. For a separate rebuild from
+trusted media, see the instructions in offline/dist/docs/rebuild.md.
+
+Review the advisory dates before installing packages. Offline data ages.
+Check NetBSD security notices and run csupdate audit once connected. Set
+a unique hostname before enabling networking. Keep the system offline
+until you have reviewed the defaults. Leave GENERIC as a boot option.
