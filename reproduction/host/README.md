@@ -22,6 +22,19 @@ fi
 
 Omit `--refresh` to repeat the original audit offline. Exit 0 means no review items were reported. Exit 1 calls for review. Investigate errors or incomplete output before relying on the result. A package match needs an assessment of the actual build and its use. The socket check covers visible TCP listeners. An administrator should also review startup settings, entropy, UDP, the firewall and the running kernel.
 
+## Check the selected kernel
+
+```sh
+python3.13 -IBS reproduction/host/test-kernel.py
+python3.13 -IBS reproduction/host/kernel.py
+```
+
+The default expects the original 11.1 amd64 GENERIC kernel. The [checker](kernel.py) verifies `/netbsd` and the file named by `machdep.booted_kernel`. It checks ownership, modes, SHA-256 and whether the selected file contains the running version string. It requires securelevel one or higher for a clean result. Exit 1 requires investigation. Read the output to distinguish a policy warning from a file mismatch or incomplete check.
+
+Use `--expect station` or `--expect probe` for the [native image kernels](../../build/native/components.txt). For another reviewed build, supply its independently verified SHA-256 with `--expect`. Add `--firmware` to compare both installed [MT7921U firmware files and the license](https://github.com/freecomputation/mt7921u/tree/6bd079a9d8b140c1c8ce61263ffe531ca812231c/firmware).
+
+This read-only check covers regular files with simple boot paths. A file can change after boot. Matching the version string cannot authenticate running memory, loaded modules or device state. Keep a verified recovery option and a local console before changing any boot or security settings.
+
 ## Compare static files with archived package builds
 
 `pkg_admin check` checks the installed database. For independent evidence, use saved binary packages and an independently checked copy of NetBSD's [2026Q4 SHA512.bz2](https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.0_2026Q4/SHA512.bz2). The program pins the original index bytes. These quarterly checksum lists have no verified publisher signature. Keep any replacement sources under separate review.

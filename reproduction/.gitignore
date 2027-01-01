@@ -26,3 +26,5 @@
 !/host/test-archives.py
 !/host/recheck.sh
 !/host/impact.py
+!/host/kernel.py
+!/host/test-kernel.py
