@@ -50,6 +50,8 @@ def verify(root):
     safety = (HERE/'qa/guest/safety.sh').read_text()
     selected = set()
     libraries = b''
+    stub = b'lib/ocaml/site-lib/stublibs'
+    providers = set()
     hooks = 0
     for profile in 'foundation languages extended workstation mathematics systems writing desktop'.split():
         for name in (seed/'profiles'/(profile+'.list')).read_text().splitlines():
@@ -59,11 +61,17 @@ def verify(root):
             selected.add(name)
             if name=='ocaml-4.14.3nb1':
                 config = 'lib/ocaml/ld.conf'
-                libraries = members(seed,name,lock,{config})[config]
+                entries = members(seed,name,lock,{config,'+CONTENTS'})
+                require(stub not in entries['+CONTENTS'],name)
+                libraries = entries[config]
             elif name.startswith(('ocaml-','camlp-','coq-')):
                 # The registration hook removes a matching line, then appends its directory.
                 # Read the metadata as data. Never run a package script.
-                script = members(seed,name,lock,{'+INSTALL'})['+INSTALL']
+                entries = members(seed,name,lock,{'+INSTALL','+CONTENTS'})
+                paths = entries['+CONTENTS'].splitlines()
+                if b'@pkgdir '+stub in paths or any(path.startswith(stub+b'/') for path in paths):
+                    providers.add(name.rsplit('-',1)[0])
+                script = entries['+INSTALL']
                 dirs = re.findall(rb'^OCAML_FINDLIB_DIRS="([a-zA-Z0-9._ -]+)"$',script,re.M)
                 require(libraries and len(dirs)==1 and b'OCAML_SITELIBDIR="lib/ocaml/site-lib"' in script,name)
                 for item in dirs[0].split():
@@ -77,6 +85,10 @@ def verify(root):
                 require(sha(entries[DBUS]) in safety and '0:dbus:104511:1' in safety,'Unexpected helper pin')
                 hooks += 1
         if profile in ('foundation','extended','desktop'):
+            if libraries:
+                require(b'/usr/pkg/'+stub in libraries.splitlines(),'Missing Findlib stub entry')
+                wanted = set() if profile=='extended' else {'ocaml-cairo','ocaml-lablgtk3','coq'}
+                require(providers==wanted,'Unexpected OCaml stub providers')
             group = sha(('\n'.join(sorted(selected))+'\n').encode())
             pin = sha(libraries) if libraries else 'none'
             files = sum(counts[p] for p in selected)

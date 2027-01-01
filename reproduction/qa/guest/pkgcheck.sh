@@ -26,6 +26,12 @@ if [ "$pin" != none ]; then
     [ -f "$config" ] && [ ! -L "$config" ] && [ "$(stat -f '%u:%g:%p:%l' "$config")" = 0:0:100644:1 ] || fail 'Unsafe OCaml configuration'
     [ "$(cksum -q -a SHA256 "$config")" = "$pin" ] || fail 'Unexpected OCaml search path'
     while IFS= read -r path; do
+        # Findlib registers this entry before the workstation packages supply
+        # it. Its parent is checked above. Reject even a dangling link here.
+        if [ "$count" = 300 ] && [ "$path" = /usr/pkg/lib/ocaml/site-lib/stublibs ]; then
+            [ ! -e "$path" ] && [ ! -L "$path" ] || fail 'Unexpected OCaml stub directory entry'
+            continue
+        fi
         [ -d "$path" ] && [ ! -L "$path" ] && [ "$(stat -f '%u:%p' "$path")" = 0:40755 ] || fail 'Unsafe OCaml library directory'
     done <"$config"
     printf '%s fails MD5 checksum\n' "$config" >"$work/expected"

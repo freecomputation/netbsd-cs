@@ -52,6 +52,35 @@ code=$1
         self.trial(group,1,0,'extra\n'+report)
         self.trial('unknown',1,0,report)
 
+    def test_stub_directory(self):
+        stub = self.config.parent/'site-lib/stublibs'
+        old = hashlib.sha256(self.config.read_bytes()).hexdigest()
+        self.config.write_text('pkg/lib/ocaml\npkg/lib/ocaml/site-lib/stublibs\n')
+        new = hashlib.sha256(self.config.read_bytes()).hexdigest()
+        (self.root/'check').write_text(self.script.replace(old,new).replace(GROUPS[2][-1],new))
+        def check(middle,full):
+            for i,result in ((1,middle),(2,full)):
+                group,files,count,_ = GROUPS[i]
+                report = ('pkg/lib/ocaml/ld.conf fails MD5 checksum\n'
+                          f'Checked {files} files from {count} packages.\nDone.\n')
+                self.trial(group,result,1,report)
+        check(0,1)
+        for target in ('missing','..'):
+            stub.symlink_to(target)
+            check(1,1)
+            stub.unlink()
+        stub.touch()
+        check(1,1)
+        stub.unlink()
+        stub.mkdir()
+        stub.chmod(0o755)
+        check(1,0)
+        stub.chmod(0o775)
+        check(1,1)
+        stub.chmod(0o755)
+        stub.parent.chmod(0o777)
+        check(1,1)
+
     def test_courses(self):
         group = GROUPS[1][0]
         report = 'pkg/lib/ocaml/ld.conf fails MD5 checksum\nChecked 82893 files from 300 packages.\nDone.\n'
