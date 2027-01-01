@@ -61,3 +61,9 @@ A different digest or setting requires investigation. Review intentional updates
 python3.13 -IBS tests/program-check.py
 python3.13 -IBS tests/protected-programs.py /absolute/path/to/review
 ```
+
+## Review changes made during installation
+
+Run `csupdate security` on the local root console. After checking registrations it looks for set-user-ID and set-group-ID regular files under `/usr/pkg` without following symbolic links. The foundation expects none. The `dbus-1.16.6nb2` installation hook gives its launch helper mode `4511` with owner `root` and group `dbus`. When a locked profile includes it, the check requires exactly that file, its full mode, one link and the archive's SHA-256. It never executes the helper. Extra set-ID files, missing expected files or incomplete traversal require review. The check leaves files and services unchanged. Local additions can also trigger this warning.
+
+OCaml Findlib hooks register library directories in `/usr/pkg/lib/ocaml/ld.conf`. This produces a checksum warning in `pkg_admin check` after installing the language tools. Verify the exact paths, contents, ownership and modes against the hooks in the selected archives. Keep investigating any additional warnings. Do not overwrite the package records to silence the diagnostic.

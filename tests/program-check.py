@@ -31,6 +31,47 @@ class Groups(unittest.TestCase):
             counts[flags] += len(names)
         self.assertEqual((len(packages),len(files),counts),(7,96,dict(m=93,am=3)))
 
+    @unittest.skipUnless(sys.platform.startswith('netbsd') and os.geteuid()!=0,'NetBSD file modes')
+    def test_privileges(self):
+        script = (Path(__file__).resolve().parents[1]/'libexec/cs-privileges').read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            w = Path(tmp)
+            directory = w/'pkg/libexec'
+            directory.mkdir(parents=True)
+            directory.chmod(0o755)
+            (w/'pkg').chmod(0o755)
+            helper = directory/'dbus-daemon-launch-helper'
+            raw = b'disposable fixture\n'
+            pin = 'af74e7f75038f7282163daac62818b51ac688eac0588219bf48965e01a3c8df9'
+            script = script.replace('/usr/pkg','pkg').replace('/var/db/netbsd-cs/*.lock','profile')
+            script = script.replace('$(id -u)','0').replace('0:40755',f'{os.getuid()}:40755')
+            script = script.replace('%u:%Sg:%p:%l','%u:%p:%l').replace('0:dbus:',f'{os.getuid()}:')
+            (w/'check').write_text(script.replace(pin,hashlib.sha256(raw).hexdigest()))
+            def trial(status):
+                result = subprocess.run(['/bin/sh','check'],cwd=w,capture_output=True)
+                self.assertEqual(result.returncode,status,result.stderr)
+            lock = w/'profile'
+            lock.write_text('other-1\n')
+            trial(0)
+            helper.write_bytes(raw)
+            helper.chmod(0o4511)
+            trial(1)
+            lock.write_text('dbus-1.16.6nb2\n')
+            trial(0)
+            extra = directory/'other'
+            extra.write_text('fixture')
+            extra.chmod(0o2755)
+            trial(1)
+            extra.chmod(0o755)
+            helper.chmod(0o511)
+            trial(1)
+            helper.chmod(0o600)
+            helper.write_bytes(b'different')
+            helper.chmod(0o4511)
+            trial(1)
+            helper.unlink()
+            trial(1)
+
     @unittest.skipUnless(sys.platform.startswith('netbsd'),'uses native stat and cksum')
     def test_fixture(self):
         with tempfile.TemporaryDirectory() as tmp:

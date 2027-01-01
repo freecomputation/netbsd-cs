@@ -23,7 +23,15 @@ for family in inet inet6; do
 done
 base=/usr/local/share/netbsd-cs/offline
 if [ -d "$base" ] || [ -L "$base" ] || [ -e /var/db/netbsd-cs/catalog.sha256 ]; then
-    sh "$(dirname "$0")/cs-offline" builds || review 'Check installed builds against the locked profiles.'
+    if sh "$(dirname "$0")/cs-offline" builds; then
+        if [ "$(id -u)" = 0 ]; then
+            sh "$(dirname "$0")/cs-privileges" || review 'Check package set-ID files, modes and contents.'
+        else
+            echo 'INFO    Run as root to check all package set-ID files.'
+        fi
+    else
+        review 'Check installed builds against the locked profiles.'
+    fi
     echo 'Checking installed packages against the signed 2026-12-24 snapshot. Run csupdate audit online for current advisories.'
     sh "$(dirname "$0")/cs-offline" audit || review 'Check package advisories or audit errors above.'
 else
