@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 
 HERE = Path(__file__).resolve().parent
 common = runpy.run_path(str(HERE/'prepare.py'))
@@ -59,6 +60,18 @@ def inputs(base):
     data = manifest(base,sorted(paths))
     require(hashlib.sha256(data).hexdigest()==CACHE, 'The cache differs from the reviewed version')
     return data
+
+
+def working_copy(source, target, rows):
+    # The native builder hard-links inputs into its staging tree on the same filesystem.
+    require(hashlib.sha256(rows).hexdigest()==CACHE,'Unexpected cache manifest')
+    target.mkdir(mode=0o700)
+    for line in rows.decode('ascii').splitlines():
+        name,pin = line[8:].split(') = ')
+        dest = target/name
+        dest.parent.mkdir(mode=0o700,exist_ok=True)
+        shutil.copyfile(source/name,dest,follow_symlinks=False)
+        require(digest(dest)==pin and dest.stat().st_nlink==1,'Changed input '+name)
 
 
 def verifier(base, out):
@@ -115,7 +128,10 @@ def rebuild(cache, out, archived, check_only):
         run(sys.executable,'-Bu',builder,'verify',cache,out/'checked')
         return
     image = out/'image'
-    run(sys.executable,'-Bu',builder,'build',cache,image)
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        working = Path(tmp)/'cache'
+        working_copy(cache,working,rows)
+        run(sys.executable,'-Bu',builder,'build',working,image)
     for name,pin in OUTPUTS.items():
         require(digest(image/name)==pin,'Output differs for '+name)
     run(sys.executable,'-IBS',out/'source/tests/inspect-catalog.py',image/'offline.tar',revision)

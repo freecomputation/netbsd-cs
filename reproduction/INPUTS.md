@@ -25,7 +25,9 @@ Both commands must succeed. Expect 896 pinned files, 6,312,849,691 bytes and a `
 
 ## Test the copy offline
 
-Use the [source restoration instructions](BACKUP.md#restore-offline) first. From that checkout, use a new private scratch directory. The drill checks input contents and signatures, rebuilds the [image and reports](README.md) and prepares the guest tools. To check the inputs without an image build, append `--check-only`.
+Use the [source restoration instructions](BACKUP.md#restore-offline) first. From that checkout, use a new private scratch directory. The drill checks input contents and signatures, rebuilds the [image and reports](README.md) and prepares the guest tools. It verifies the 896 saved files again after the full build. To check the inputs without an image build, append `--check-only`.
+
+Use `drill.py` or `restore.py` when working from the backup. They give the image builder a separate, hash-checked copy of the 836 cache files. Allow an extra 5 GiB for staging. The native builder can hard-link its inputs into the scratch tree on the same filesystem. Use a disposable copy for direct calls to `workstation.py build` or the seed's `rebuild.sh`. A backup verification failure after a direct build can indicate shared files even when the digests match. Preserve the originals, make an independent copy from verified inputs and repeat the verification.
 
 ```sh
 scratch=$(mktemp -d "$(dirname "$PWD")/test.XXXXXXXX")

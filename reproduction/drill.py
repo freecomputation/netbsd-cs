@@ -51,6 +51,7 @@ def drill(saved, out, archived, check_only):
     run('registrations.py',reports)
     run('settings.py',reports)
     run(build/'source/tests/protected-programs.py',reports)
+    run('preserve.py',saved,'--verify')
     print('Offline image, filesystem, guest tools, component tests and review records verified.')
 
 
