@@ -5,7 +5,7 @@ require_root() {
 confirm() { printf '%s Type yes to proceed. ' "$1"; read -r reply; [ "$reply" = yes ]; }
 lock() {
     trusted_dir "$state" || exit 1
-    mkdir "$state/lock" || { echo 'Another operation is active. Check the lock.' >&2; exit 1; }
+    mkdir -m 700 "$state/lock" || { echo 'Another operation is active. Check the lock.' >&2; exit 1; }
     trap 'rm -rf "$state/lock"' EXIT
     trap 'exit 1' HUP INT TERM
 }
@@ -82,13 +82,16 @@ upgrade() {
 rollback() {
     require_root
     lock
-    trusted_file "$state/previous" || exit 1
+    trusted_file "$state/current" && trusted_file "$state/previous" || exit 1
     IFS= read -r prev < "$state/previous"
     valid_rev "$prev" && trusted_dir "$state/revisions/$prev" && trusted_dir "$state/revisions/$prev/libexec" && trusted_file "$state/revisions/$prev/libexec/csupdate" || exit 1
     old=$(current)
     confirm "Switch project resources and commands to $prev? Packages and base OS stay installed."
     printf '%s\n' "$old" > "$state/lock/previous"
     printf '%s\n' "$prev" > "$state/lock/current"
+    # Every launcher reads these public IDs. Ignore the administrator's umask
+    # for the two files while keeping the staging directory private.
+    chmod 644 "$state/lock/previous" "$state/lock/current"
     mv -f "$state/lock/previous" "$state/previous"
     mv -f "$state/lock/current" "$state/current"
 }

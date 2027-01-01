@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 python=$(command -v python3.13 || command -v python3)
 export PYTHONDONTWRITEBYTECODE=1
-for f in build/*.sh build/native/*.sh scripts/*.sh tests/*.sh; do sh -n "$f"; done
+for f in build/*.sh build/native/*.sh scripts/*.sh tests/*.sh research/*/*.sh; do sh -n "$f"; done
 awk '!/^#/ && NF {if (NF != 1 || $1 !~ /^[a-zA-Z0-9._+-]+$/ || seen[$1]++) exit 1; n++} END {if (!n) exit 1}' packages/core.txt
 sh scripts/provision.sh --plan
 tmp=$(mktemp -d)
@@ -93,6 +93,7 @@ chmod +x "$tmp/pari-path/gp-2.15"
 if PATH="$tmp/empty" /bin/sh libexec/cs-pari resolve; then exit 1; fi
 sh tests/laboratory.sh
 sh tests/profiles.sh
+sh tests/rollback.sh
 "$python" tests/native.py
 "$python" tests/recovery.py
 echo 'Host checks passed. Boot and offline installation require a separate guest test.'
