@@ -4,6 +4,7 @@ import os
 import runpy
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 HERE = Path(__file__).resolve().parent
 backup = runpy.run_path(str(HERE/'sources.py'))
@@ -24,6 +25,29 @@ class Sources(unittest.TestCase):
         manifest = self.files/'SHA256'
         manifest.write_bytes(backup['manifest'](self.files))
         self.pin = backup['digest'](manifest)
+
+    def test_research_selection(self):
+        snapshot = backup['snapshot']
+        with self.assertRaisesRegex(ValueError,'contents'):
+            snapshot(self.files,self.pin,True)
+        projects = ['arbiter-synthesis','theseus','theseus-csm']
+        names = sorted(backup['NAMES']+projects)
+        self.assertEqual(len(names),11)
+        for project in projects:
+            for suffix in ('.bundle','.tips'):
+                (self.files/(project+suffix)).write_bytes(b'fixture')
+        manifest = self.files/'SHA256'
+        manifest.write_bytes(backup['manifest'](self.files,names))
+        pin = backup['digest'](manifest)
+        with self.assertRaisesRegex(ValueError,'contents'):
+            snapshot(self.files,pin)
+        restore = Mock()
+        with patch.dict(snapshot.__globals__,restore=restore), patch('builtins.print'):
+            snapshot(self.files,pin,True)
+        self.assertEqual([c.args[1] for c in restore.call_args_list],names)
+        (self.files/'theseus.tips').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError,'Changed source'):
+            snapshot(self.files,pin,True)
 
     def test_wrong_pin(self):
         for pin in ('','0'*64):

@@ -15,9 +15,26 @@ This makes eight bundles from GitHub. They cover the website, NetBSD-CS, five Fr
 
 Save the printed manifest digest separately. Follow [INPUTS.md](INPUTS.md) to preserve the build and test dependencies alongside the source bundles. Keep these private. Historical packages or signed records can disappear from upstream servers.
 
+### Include the other research projects
+
+For all projects listed on [Free Computation](https://freecomputation.org/), add `--with-research` to **both** the download and verification commands. Use a new destination. The extended snapshot contains eleven Git bundles. It preserves the eight histories above plus the following research repositories. Each restored repository must include the linked revision.
+
+| Project | Topic |
+|---|---|
+| [arbiter-synthesis](https://github.com/freecomputation/arbiter-synthesis/tree/d5cb81881335ea91dc37a2e24f545a404a9ac0d7) | Coordination and state requirements |
+| [theseus](https://github.com/freecomputation/theseus/tree/9bd3fa35c1a7423e97122f855fc6cd0622c76f44) | Guest operating system replacement |
+| [theseus-csm](https://github.com/freecomputation/theseus-csm/tree/fcd319578a068da66b57a42c2ddef87a1318efef) | Continuous systems machine |
+
+```sh
+storage=$(mktemp -d "$(dirname "$PWD")/projects.XXXXXXXX")
+python3.13 -IBSu reproduction/sources.py "$storage/sources" --download --with-research
+```
+
+The additional bundles stay separate from the image. The backup process reads their Git histories without checking out or running research code. Use a bare clone to inspect one after verification, for example `git clone --bare "$storage/sources/theseus.bundle" "$storage/theseus.git"`. Git bundles cover committed objects and references. Preserve separate downloads, release assets and external data independently when required.
+
 ## Restore offline
 
-Set `storage` to the backup directory and `pin` to its trusted source manifest digest. Run the first command from a trusted copy of these tools. If the checkout has been lost, verify `sources/SHA256` against the separate digest and check every bundle with `cksum -a SHA256 -c SHA256` from `sources` before cloning. Compare the recorded revision with your independent record.
+Set `storage` to the backup directory and `pin` to its trusted source manifest digest. For eleven bundles, append `--with-research` to the `sources.py` command below. Run the first command from a trusted copy of these tools. If the checkout has been lost, verify `sources/SHA256` against the separate digest and check every bundle with `cksum -a SHA256 -c SHA256` from `sources` before cloning. Compare the recorded revision with your independent record.
 
 ```sh
 set -eu
@@ -35,7 +52,7 @@ The drill checks the [component archives](components.py) with both make implemen
 
 ## Build the four local components
 
-For a clean acquisition, prepare the five-file [CLI input kit](CLI.md) and set `inputs` to its absolute path. Start at the root of the trusted recovery checkout. Allow at least 90 GiB free, enough memory for native Rust and several hours. Complete the download first. The local component builds and installer assembly can then run offline.
+For a clean acquisition, prepare the five-file [CLI input kit](CLI.md) and set `inputs` to its absolute path. Start at the root of the trusted recovery checkout. Allow at least 100 GiB free, enough memory for native Rust and several hours. Complete the download first. The local component builds and installer assembly can then run offline.
 
 ```sh
 set -eu
