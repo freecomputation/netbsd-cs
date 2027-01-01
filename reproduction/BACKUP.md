@@ -26,6 +26,8 @@ cd "$scratch/replay"
 
 ## Preserve third-party inputs locally
 
+The [offline input backup](INPUTS.md) copies and verifies the required files from the prepared build, review and test directories. It omits guest credentials and requires no network access.
+
 Keep a complete verified `seed` from the [native build](../docs/integrated.md), the [CLI input directory](CLI.md), the nine extra [review inputs](README.md), and the [QA inputs](qa/README.md). Verify the saved checksums before use. Public mirrors change over time. A source bundle alone cannot recreate a removed binary package, historical summary or signed advisory database. Save new snapshots separately when revising any pin. Preserve the old verified media for rollback. Keep credentials, live accounts, private keys and test disks separate from these inputs.
 
 ## Test the component archives
@@ -50,5 +52,7 @@ done
 python3.13 -IBS -u reproduction/media.py "$scratch/first/image" "$scratch/second/image" "$scratch/media"
 python3.13 -IBS reproduction/artifacts/check-filesystem.py "$scratch/media/netbsd-cs.img" "$scratch"
 ```
+
+For revision `194517ef3d26b6371e2e700669ad734f3b5c7a64`, the raw image is 7,516,192,768 bytes with SHA-256 `2ff12bbd63f8ac7b858b7c8251c5de05601412ded705ee9bd9915652de0470aa`. Two NetBSD 11.1 `gzip -n -6` runs returned 4,574,913,920 bytes each with SHA-256 `37d7bfb321e0178e85240ee2aeee4a25076935dd79ef7e68920d3027b61ff9cc`. These are development checksums.
 
 `media.py` compares the two revisions, installer executables, distribution archives, installation manifests, checksums, offline payloads and raw images. It refuses hard links to the same file. It requires the reviewed raw digest, compares two `gzip -n -6` outputs, checks the decompressed bytes and verifies SHA-256 and SHA-512 with NetBSD `cksum`. Use `--sha256` only for a separately reviewed image revision. Discard incomplete output after investigating a failure. Keep the evidence local and follow the [development cycle](CYCLE.md) before considering any release.
