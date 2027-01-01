@@ -35,7 +35,7 @@ def drill(saved, out, archived, check_only):
     reports = out/'reports'
     for name in ('test','test-artifacts','test-ffs','test-inputs','test-media','test-preserve',
                  'test-sources','test-copy','test-drill','test-compile','test-console','test-installed','test-cli',
-                 'host/test-archives'):
+                 'test-overlay','test-recover','host/test-archives'):
         run(name+'.py')
     run('preserve.py',saved,'--verify')
     out.mkdir(mode=0o700)

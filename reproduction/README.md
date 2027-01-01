@@ -18,6 +18,29 @@ The [shared build record](artifacts/build-info.json) pins the source revision, s
 
 ## Choose a recovery path
 
+**If the checkout is lost**, [recover.py](recover.py) can restore it and run the drill from local files. Prepare this while the trusted checkout is available. Set `storage` to the private directory containing [sources](BACKUP.md) and [inputs](INPUTS.md). Keep the printed digest and the trusted digest of `sources/SHA256` separately.
+
+```sh
+set -eu
+umask 077
+mkdir -m 700 "$storage/recovery"
+cp reproduction/recover.py reproduction/check-copy.py "$storage/recovery/"
+(cd "$storage/recovery" && cksum -a SHA256 recover.py check-copy.py > SHA256 && cksum -q -a SHA256 SHA256)
+```
+
+To recover, set `tools_pin` and `source_pin` to those two saved values, in that order. Set `out` to a new absolute path under a private scratch directory. Only use a trusted source snapshot. Recovery runs code from its recorded commit.
+
+```sh
+set -eu
+umask 077
+cd "$storage"
+test "$(cksum -q -a SHA256 recovery/SHA256)" = "$tools_pin"
+(cd recovery && cksum -a SHA256 -c SHA256)
+python3.13 -IBSu recovery/recover.py sources "$source_pin" inputs "$out"
+```
+
+This checks both snapshots, stages the source bundles independently, restores the exact checkout under `replay`, verifies all eight or eleven histories and runs the drill under `drill`. The last command also accepts `--check-only` for a rehearsal without building the image. If the two snapshots are stored separately, pass their absolute paths in place of `sources` and `inputs`.
+
 **With a complete [input backup](INPUTS.md)**, set `saved` to the absolute path of the saved `inputs` directory. After the clone the drill works offline.
 
 ```sh
