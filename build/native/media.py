@@ -6,11 +6,10 @@ import shutil
 import subprocess
 
 import disk
+from recover import SETS, preserve
 
 HERE = Path(__file__).resolve().parent
 RELEASE = 'https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.1/'
-SETS = ('base base32 comp etc games gpufw kern-GENERIC kern-GENERIC_KASLR '
-        'man manhtml misc modules rescue tests text xbase xcomp xetc xfont xserver').split()
 SET_INDEX = 'a09150f720f6b3bd618ef95cc18fdaa1055dba00bd75158d8cab3cb3ba8a1953'
 BOOT = '''banner=NetBSD-CS 11.1 amd64 | Offline installation candidate
 banner=Full install with compiler, X11 and local courses
@@ -108,5 +107,6 @@ def stage(cache, work, binary, archive):
         files.append(path)
     files.append(root/'amd64/offline.tar')
     copy_file(archive, files[-1])
+    files.extend(preserve(cache, work, root, HERE.parents[1], copy_file))
     checksums(root, files, root/'etc/netbsd-cs/INSTALL.SHA256')
     make_spec(work)

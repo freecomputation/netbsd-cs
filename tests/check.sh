@@ -94,4 +94,5 @@ if PATH="$tmp/empty" /bin/sh libexec/cs-pari resolve; then exit 1; fi
 sh tests/laboratory.sh
 sh tests/profiles.sh
 "$python" tests/native.py
+"$python" tests/recovery.py
 echo 'Host checks passed. Boot and offline installation require a separate guest test.'

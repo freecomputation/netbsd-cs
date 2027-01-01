@@ -14,7 +14,7 @@ NetBSD-CS is an independent Free Computation project based on NetBSD 11.1 amd64.
 |---|---|
 | Study offline | [Reading Room](research/library.html) · [22 experiments](research/README.md) · [six-week guide](research/experiments.md) |
 | Choose software | [Profiles, tools and advisories](docs/software.md) · [local books](docs/books.txt) · [project sources](docs/projects.txt) |
-| Rebuild a candidate | [Native build and preservation](docs/integrated.md) · [image design](docs/image.md) |
+| Rebuild a candidate | [From the installer](docs/rebuild.md) · [Native build and preservation](docs/integrated.md) · [image design](docs/image.md) |
 | Test an installation | [Installation and recovery](docs/install.md) · [Libreboot X200](docs/libreboot.md) |
 | Use the desktop | [Chalk](docs/chalk.md) · [desktop settings](docs/desktop.md) · [networking](docs/network.md) |
 | Maintain an installation | [Security and updates](docs/updates.md) · [release checklist](docs/releases.md) |
@@ -47,7 +47,9 @@ cc -std=c99 -Wall -Wextra paths.c -o paths
 
 ## Installation media
 
-The native builder runs as an ordinary user on NetBSD 11.1 amd64. With a complete verified input cache and the four pinned local component builds, use a clean checkout and a fresh output directory outside it.
+If you already have a trusted copy of the installer, [recover the pinned cache and source directly from it](docs/rebuild.md). The recovery path needs the expected commit and original raw image digest from a separate trusted record. An optional test procedure can rebuild from a disconnected foundation installation without adding system packages.
+
+For an initial build, use an ordinary account on NetBSD 11.1 amd64. With a complete verified input cache and the four pinned local component builds, use a clean checkout and a fresh output directory outside it.
 
 ```sh
 python3.13 -B build/native/workstation.py build ../cache ../candidate
@@ -78,7 +80,7 @@ On a graphics console, `startx` opens xterm and twm with the foundation profile.
 
 ## Development
 
-Run `sh tests/check.sh` with Python 3.12 or 3.13, a C compiler, Bash and the X11, Cairo and Pango development files. The host suite covers scripts, lab output, deliberately incorrect results, archive safety, disk geometry, library links and package profile selection. Validate a real installation separately using the [guest test procedure](docs/install.md).
+Run `sh tests/check.sh` with Git, Python 3.12 or 3.13, a C compiler, Bash and the X11, Cairo and Pango development files. The host suite covers scripts, lab output, deliberately incorrect results, archive safety, disk geometry, library links, package profile selection and recovery of an offline checkout. Validate a real installation separately using the [guest test procedure](docs/install.md).
 
 For an existing NetBSD 11.1 installation, `sh install.sh --plan` shows the Git provisioning plan. That route requires a separately reviewed administrative checkout and a matching package repository. It does not recreate the offline collection. New installations should use the native image once qualified.
 
