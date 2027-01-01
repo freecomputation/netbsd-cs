@@ -22,7 +22,14 @@ HERE = Path(__file__).resolve().parent
 KIT = HERE.parent / 'artifacts'
 REV = '194517ef3d26b6371e2e700669ad734f3b5c7a64'
 RAW = '2ff12bbd63f8ac7b858b7c8251c5de05601412ded705ee9bd9915652de0470aa'
-BUNDLE = '0894fcc3959a5095603f8cc83f6ebe9d0c864cda87e8133929f499514ac9220c'
+# A QA kit reconstructed from Git has a canonical pack. The original offline
+# seed has a separate pin. Both must identify exactly REV at HEAD.
+SOURCE = HERE/'inputs/netbsd-cs.bundle'
+if os.path.lexists(SOURCE):
+    BUNDLE = '2ee8a1ebcf1c82f3692917d56e968d476142ba26d9a90f689bfe07e4faaf3ce8'
+else:
+    SOURCE = KIT/'seed/netbsd-cs.bundle'
+    BUNDLE = '0894fcc3959a5095603f8cc83f6ebe9d0c864cda87e8133929f499514ac9220c'
 BASE = 'db3d6a3724f500ff5bdac04e0fcec4e674ed1f6a823c34e7382a7b9811501010'
 FOUNDATION = 'b2f51541a118fe85164a8324b884a85801588efcfe6aa599db91fd1c7edaeeeb'
 TERMINAL = {
@@ -89,7 +96,7 @@ def terminal(folder):
 
 
 def disc(folder):
-    source = KIT/'seed/netbsd-cs.bundle'
+    source = SOURCE
     require(digest(source) == BUNDLE, 'Wrong source bundle')
     listing = subprocess.check_output(['git', 'bundle', 'list-heads', source, 'HEAD'], cwd=folder, env=ENV, text=True)
     require(listing.strip() == REV+' HEAD', 'Wrong source revision')
