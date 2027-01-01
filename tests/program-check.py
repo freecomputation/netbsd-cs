@@ -46,8 +46,8 @@ class Groups(unittest.TestCase):
             check = hashlib.sha256(f'SHA256 (lib/demo) = {sha}\n'.encode()).hexdigest()
             # Simulate ownership and paxctl output in the test tree only.
             prologue = HEADER.replace('/usr/pkg','.')
-            prologue = prologue.replace('0:755',f'{os.getuid()}:700',1)
-            prologue = prologue.replace('0:755',f'{os.getuid()}:755').replace('0:[57]',f'{os.getuid()}:[57]')
+            prologue = prologue.replace('0:40755',f'{os.getuid()}:40700',1)
+            prologue = prologue.replace('0:100755',f'{os.getuid()}:100755').replace('0:40[57]',f'{os.getuid()}:40[57]')
             prologue = prologue.replace('paxctl "$file"','cat flags')
             script = prologue+"done <<'PROGRAMS'\n"+f'demo-1 m {check} lib/demo\nPROGRAMS\n'+GROUPS.split('\nPROGRAMS\n')[1]
             self.assertNotIn('cd /usr/pkg',script)
@@ -58,8 +58,11 @@ class Groups(unittest.TestCase):
                 result = subprocess.run(['/bin/sh','check','lock'],cwd=w,capture_output=True,text=True)
                 self.assertEqual(result.returncode,expected,result.stderr)
             trial(0)
-            file.chmod(0o775)
-            trial(1)
+            for mode in (0o775,0o4755,0o2755):
+                file.chmod(mode)
+                with self.subTest(mode=oct(mode)):
+                    self.assertEqual(file.stat().st_mode & 0o7777,mode)
+                    trial(1)
             file.chmod(0o755)
             file.write_bytes(b'different')
             trial(1)

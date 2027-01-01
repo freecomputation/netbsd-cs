@@ -10,7 +10,7 @@ work=$(mktemp -d /tmp/cs-programs.XXXXXXXX)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 cat "$@" >"$work/selection"
-[ ! -L /usr/pkg ] && [ "$(stat -f '%u:%Lp' /usr/pkg)" = '0:755' ] || fail 'Unsafe package prefix.'
+[ ! -L /usr/pkg ] && [ "$(stat -f '%u:%p' /usr/pkg)" = '0:40755' ] || fail 'Unsafe package prefix.'
 cd /usr/pkg
 checked=0
 seen=' '
@@ -19,11 +19,11 @@ check_file() {
     while [ -n "$dir" ]; do
         case "$seen" in *" $dir "*) break;; esac
         [ -d "$dir" ] && [ ! -L "$dir" ] || fail "Unsafe directory $dir"
-        case $(stat -f '%u:%Lp' "$dir") in 0:[57][15][15]) ;; *) fail "Unsafe directory mode or owner $dir";; esac
+        case $(stat -f '%u:%p' "$dir") in 0:40[57][15][15]) ;; *) fail "Unsafe directory mode or owner $dir";; esac
         seen="$seen$dir "
         case "$dir" in */*) dir=${dir%/*};; *) break;; esac
     done
-    [ -f "$1" ] && [ ! -L "$1" ] && [ "$(stat -f '%u:%Lp' "$1")" = '0:755' ] || fail "Unsafe program $1"
+    [ -f "$1" ] && [ ! -L "$1" ] && [ "$(stat -f '%u:%p' "$1")" = '0:100755' ] || fail "Unsafe program $1"
 }
 while read -r package flags expected paths; do
     grep -Fqx "$package" "$work/selection" || continue

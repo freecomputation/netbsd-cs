@@ -66,7 +66,7 @@ class Records(unittest.TestCase):
                 file.chmod(0o644 if name=='+CONTENTS' else 0o444)
             # Model root ownership and the system directory only in the disposable copy.
             script = (ROOT/'libexec/cs-builds').read_text()
-            script = script.replace("[ \"$(stat -f '%u:%Lp' /usr/pkg)\" = '0:755' ]", ":")
+            script = script.replace("[ \"$(stat -f '%u:%p' /usr/pkg)\" = '0:40755' ]", ":")
             script = script.replace('database=/usr/pkg/pkgdb','database="$PWD/db"')
             script = script.replace('uid=0','uid='+str(os.getuid()))
             script = script.replace('$(pkg_admin config-var PKG_DBDIR)','$database')

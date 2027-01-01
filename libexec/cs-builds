@@ -8,7 +8,7 @@ index=$1
 shift
 database=/usr/pkg/pkgdb
 [ "$(pkg_admin config-var PKG_DBDIR)" = "$database" ] && [ ! -L "$database" ] && [ ! -L /usr/pkg ] || exit 1
-[ "$(stat -f '%u:%Lp' /usr/pkg)" = '0:755' ] || exit 1
+[ "$(stat -f '%u:%p' /usr/pkg)" = '0:40755' ] || exit 1
 work=$(mktemp -d /tmp/cs-builds.XXXXXXXX)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
