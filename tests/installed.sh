@@ -10,9 +10,10 @@ fail() { echo "$*" >&2; exit 1; }
 [ "$#" = 0 ] && [ "$(id -u)" != 0 ] && [ "$(uname -srm)" = 'NetBSD 11.1 amd64' ] || fail 'Run as the new ordinary user on NetBSD 11.1 amd64.'
 [ -f "$state/foundation.lock" ] && [ ! -e "$state/workstation.lock" ] || fail 'Expected the foundation profile.'
 [ -s "$HOME/START-HERE.txt" ] && [ -d "$HOME/computation/algorithms" ] || fail 'Missing first-session files.'
-for entry in "$state" "$state/current" "$state/revisions" "$state/catalog.sha256" "$state/foundation.lock" /usr/local/bin/csupdate "$base" "$base/All" "$base/SHA256"; do
-    [ -e "$entry" ] && [ ! -L "$entry" ] && [ ! -w "$entry" ] && [ "$(stat -f %u "$entry")" = 0 ] || fail "Check ownership and access for $entry"
+for entry in "$state" "$state/current" "$state/revisions" "$state/catalog.sha256" "$state/foundation.lock" /usr/local/bin/csupdate "$base" "$base/All" "$base/SHA256" "$base/guide" "$base/guide/inventory.tsv" /boot.cfg; do
+    [ -r "$entry" ] && [ ! -L "$entry" ] && [ ! -w "$entry" ] && [ "$(stat -f %u "$entry")" = 0 ] || fail "Check ownership and access for $entry"
 done
+grep -Fxq 'default=1' /boot.cfg && grep -Fq 'menu=Boot with BIOS framebuffer for X11' /boot.cfg || fail 'Check the BIOS menu on the installed system.'
 cmp "$base/REVISION" "$state/current"
 cmp "$base/profiles/foundation.list" "$state/foundation.lock"
 work=$(mktemp -d /tmp/netbsd-cs-check.XXXXXXXX)
@@ -26,7 +27,13 @@ printf 'Sorted package list SHA256 %s\n' "$(cksum -q -a SHA256 "$work/actual")"
 csupdate status
 csupdate doctor
 csupdate security
+csupdate verify-base --quick
 csupdate offline
+csupdate offline guide 'linear algebra' >"$work/search"
+grep -iq '^blas-' "$work/search" && grep -iq '^lapack-' "$work/search" || fail 'Missing numerical packages in guide.'
+csupdate offline guide / >"$work/guide"
+[ "$(grep -c '^   Profiles ' "$work/guide")" = "$(awk 'END {print NR-1}' "$base/packages.tsv")" ] || fail 'Incomplete subject guide.'
+[ "$(grep -Fc '[package advisory]' "$work/guide")" = "$(awk '$1=="Package" {seen[$2]=1} END {for (k in seen) n++; print n+0}' "$base"/profiles/*.audit)" ] || fail 'Inconsistent guide warnings.'
 (cd "$base/books" && cksum -a SHA256 -c SHA256 >/dev/null)
 for entry in start labs guide handbook software projects books unix cwork apue; do
     csupdate read "$entry" >"$work/text"
@@ -37,6 +44,8 @@ for entry in start labs guide handbook software projects books unix cwork apue; 
         apue) cmp "$work/text" "$base/books/apue/docs/GUIDE.txt";;
     esac
 done
+csupdate lab --extra >"$work/extras"
+grep -Fq 'languages profile' "$work/extras" && grep -Fq 'workstation profile' "$work/extras" || fail 'Missing extra courses.'
 csupdate lab --list >"$work/labs"
 [ "$(awk 'END {print NR}' "$work/labs")" = 22 ] || fail 'Unexpected experiment count.'
 csupdate lab >"$work/results" || { cat "$work/results"; exit 1; }

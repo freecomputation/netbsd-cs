@@ -46,6 +46,11 @@ kern.coredump.setid.dump=0
 net.inet.ip.forwarding=0
 net.inet6.ip6.forwarding=0
 EOF
+# Allow wsfb on BIOS systems without a native graphics driver. Keep the
+# default boot, single-user entry, prompt and their existing numbers intact.
+if [ -f /boot.cfg ] && [ ! -L /boot.cfg ] && grep -Fxq 'default=1' /boot.cfg && [ "$(grep -c '^menu=' /boot.cfg)" = 3 ]; then
+    printf '\n%s\n' 'menu=Boot with BIOS framebuffer for X11 (1024x768):rndseed /var/db/entropy-file;consdev pc;vesa 1024x768x32;boot' >>/boot.cfg
+fi
 cp WELCOME.txt /etc/skel/START-HERE.txt
 cp WELCOME.txt /root/START-HERE.txt
 install -d -m 755 /usr/pkg/etc/pkgin

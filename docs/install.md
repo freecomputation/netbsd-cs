@@ -38,13 +38,15 @@ qemu-system-x86_64 -machine pc -accel tcg -cpu max -m 3072 \
 
 ## Verify a cold boot
 
-As the ordinary user, confirm the home directory contains `START-HERE.txt` and `computation`. Check `id -Gn` for the intended groups. Use `csupdate read` to browse the books, then test the core commands.
+As the ordinary user, confirm the home directory contains `START-HERE.txt` and `computation`. Check `id -Gn` for the intended groups. Run the first-boot test before installing any additional packages. Use `csupdate read` to browse the books.
 
 ```sh
+sh /usr/local/share/netbsd-cs/offline/dist/tests/installed.sh
 csupdate status
 csupdate doctor
 csupdate security
 csupdate offline
+csupdate offline guide 'linear algebra'
 csupdate lab --list
 csupdate lab
 csupdate read unix
@@ -52,18 +54,29 @@ csupdate read cwork
 csupdate read apue
 ```
 
-Expect the pinned revision, the foundation profile and 20 passing experiments with no missing tools. From a graphics console, separately exercise `startx`, xterm, twm, keyboard input and a clean exit. A serial test alone cannot qualify graphics.
+Expect the pinned revision, the foundation profile and 20 passing experiments with no missing tools. The subject search should include BLAS and LAPACK. Check the [base system](base-check.md) before making changes.
+
+### Test graphics with the protections enabled
+
+The installed disk keeps normal boot as the default. On standard QEMU VGA, choose **Boot with BIOS framebuffer for X11 (1024x768)** from the installed boot menu. This fourth choice switches to the PC display for one boot, even if the menu appeared on serial. The boot loader sets a video mode before the kernel starts. Xorg can then use the `wsfb` framebuffer driver at securelevel 1. The plain VGA path can report `no screens found` when the Xorg VESA driver cannot access the device directly.
+
+Log in at the graphical console as the ordinary user and run `startx`. Move the mouse into xterm. Check `/sbin/sysctl kern.securelevel`, `xdpyinfo | grep dimensions` and `csupdate lab paths paging threads`. Expect level 1, 1024 by 768 pixels and three passes. Hold the left mouse button on the bare background and select **Exit** in twm. Check the console for a clean X server exit. The workstation profile uses Window Maker instead.
+
+If the display lacks this mode, return to normal boot and consult `man 8 boot` and `/var/log/Xorg.0.log`. From the BIOS boot prompt `vesa list` shows supported modes. Hardware with a native graphics driver may already work on normal boot. Leave securelevel and the memory protections enabled. A serial test alone cannot qualify graphics.
+
+### Check administrative operations
 
 Log out and log in as root at the **guest** console. Check for no outstanding entropy requirement, securelevel at least 1, the configured memory protections and no unexpected external listeners. Confirm that a regular user cannot change packages, revision pointers or the offline catalog.
 
 ```sh
 csupdate security
+csupdate verify-base
 csupdate offline verify
 pkg_info -e '*' | LC_ALL=C sort | cksum -a SHA256
 csupdate offline show workstation | less
 ```
 
-Test that a signed upgrade without a configured trust policy fails before network access. Confirm that a warned profile stops without the explicit acknowledgement, then recheck the package set. Test the optional profiles on separate disposable copies of the powered-off disk. On a workstation test copy, check `csupdate doctor`, `csupdate lab --all` as an ordinary user and `csupdate security` as root. Review the expected advisory matches. Power down, cold boot again and recheck the profile and lab results.
+Test that a signed upgrade without a configured trust policy fails before network access. After any [revision switch](updates.md), repeat `csupdate status` and `csupdate lab paging` as the ordinary user. Confirm that a warned profile stops without the explicit acknowledgement, then recheck the package set. Test the optional profiles on separate disposable copies of the powered-off disk. On a workstation test copy, check `csupdate doctor`, `csupdate lab --all` as an ordinary user and `csupdate security` as root. Review the expected advisory matches. Power down, cold boot again and recheck the profile and lab results.
 
 ## Physical trials
 
