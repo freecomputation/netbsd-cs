@@ -1,0 +1,18 @@
+{
+  "bundle": "78f7f5101009ea87daa9152d59573a9cf6d2e57dd205185c5564280f026af5ff",
+  "cache": "308d0624a47eec6dadcb48e9441857029944ab14ad3826f21c692ccce0f42266",
+  "native_bundle": "0547878124b2642c57b1b7547135d0d8f5127277b7c00cf6a722247037f7babf",
+  "objects": 836,
+  "outputs": {
+    "netbsd-cs.img": "dd9e4a95233475bf1d79cf75e5f45a25882561d7014eb9b5c825d3df240a991d",
+    "offline.tar": "384c94f43c36ce584f67b9a8fddac094e945dd1c0a808b8a75956165a266ebbe",
+    "offline/packages.builds": "938d88ce6f1d68f47ffcc6192f0d21038a1f4801afbba280f99a79cc3d5bbffe",
+    "root/etc/netbsd-cs/INSTALL.SHA256": "de5189758b1789f7f49ae46e9ad4a340efe8bf60fd75663dc1f9f9769876ceb5",
+    "root/sbin/mount_mfs": "60322ccea6e6aff2c2455e59950f19762a25693679d2b1ea47f85f720fcd2e67",
+    "root/sbin/newfs": "c512972bf5ae3a1b1b99349517675f153d47945c0f54aa83c6adb64b78c0daec",
+    "root/usr/sbin/sysinst": "c9a66e93ee41c6fa084f1a86f23d020a6d8175b0d5d1967aef6a66c780c264b3"
+  },
+  "reports": "e31c442daa92dee168b049eb1f38190b2e033f0ed24934f6c0215bccb0469b61",
+  "revision": "ded78bec7139f23c923e5b867fc427e40ad82547",
+  "seed": "ba7985baeef56aa27b25ab4a72b8211f3903b6fc9033ad49ca67c4889a05f55f"
+}
