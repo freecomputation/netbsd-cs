@@ -1,4 +1,6 @@
-# Reproduce the NetBSD-CS 11.1 amd64 candidate
+# Historical NetBSD-CS 11.1 amd64 recovery
+
+**Historical build for comparison only.** The installed target failed a filesystem check. Read the [finding](STATUS.md) and use the [updated recovery tools](https://github.com/freecomputation/netbsd-cs/tree/integration/portable-recovery-11.1/reproduction) for new tests.
 
 This branch preserves the build and test procedures for the [development cycle](CYCLE.md). The installer itself comes from [194517e](https://github.com/freecomputation/netbsd-cs/commit/194517ef3d26b6371e2e700669ad734f3b5c7a64). Building the tip of this branch changes the source embedded in the image. The [recovery command](restore.py) selects the recorded revision automatically.
 

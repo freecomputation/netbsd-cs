@@ -1,0 +1,9 @@
+# Historical installer status
+
+**Keep this image for comparison only.** Use the [portable recovery branch](https://github.com/freecomputation/netbsd-cs/tree/integration/portable-recovery-11.1/reproduction) for the updated build and test procedures. Neither branch is a release.
+
+Two builds of [194517e](https://github.com/freecomputation/netbsd-cs/tree/194517ef3d26b6371e2e700669ad734f3b5c7a64) and a restore from a separate input backup produced the [recorded image](artifacts/SHA256.raw). The read-only installer filesystem passed all five checks. A separate check of a freshly installed target after shutdown failed during phase 5. The primary superblock identified UFS2 with extended attributes. All 255 alternates identified ordinary UFS2.
+
+The [formatter notes](https://github.com/freecomputation/netbsd-cs/blob/ded78bec7139f23c923e5b867fc427e40ad82547/docs/formatter.md) explain how to reproduce the discrepancy on a new ordinary file and how the newer installer handles it. The change applies when creating a new filesystem. It leaves existing disks and the upstream base set untouched. Check stopped test installations using [the updated verifier](https://github.com/freecomputation/netbsd-cs/blob/integration/portable-recovery-11.1/reproduction/qa/verify-target.py). Keep the original disk intact for diagnosis.
+
+The original CLI archive can be replayed from the preserved cache. An independent compilation under a different path changed bytes. The [new CLI revision](https://github.com/freecomputation/codex-netbsd/commit/ff34cb7b7acbc24ef22e5633742c42a370565140) stages the patched dependencies inside the workspace. The new distribution also regenerates package metadata from the selected archives. Keep the source revisions, dependency manifests and image checksums for the two builds separate.
