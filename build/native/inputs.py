@@ -1,5 +1,6 @@
 """Pinned inputs for a local NetBSD-CS build. No network operations here."""
 import base64
+import hashlib
 from pathlib import Path
 import re
 import subprocess
@@ -91,6 +92,28 @@ def metadata(contents, name, row):
             raise ValueError(f'{tag.decode()} mismatch for {name}')
 
 
+def build_record(package, name, row):
+    """Identify the exact build even when another archive has the same name and version."""
+    keys = ('+CONTENTS', '+BUILD_INFO', '+BUILD_VERSION')
+    hashes = {}
+    for index, entry in enumerate(package):
+        if not entry.name.startswith('+'):
+            break
+        if index == 0 and entry.name != keys[0]:
+            raise ValueError(f'invalid first package member for {name}')
+        if entry.name not in keys:
+            continue
+        if entry.name in hashes or not entry.isfile() or not 0 < entry.size <= 32*1024**2:
+            raise ValueError(f'invalid package metadata for {name}')
+        contents = package.extractfile(entry).read()
+        if entry.name == keys[0]:
+            metadata(contents, name, row)
+        hashes[entry.name] = hashlib.sha256(contents).hexdigest()
+    if len(hashes) != len(keys):
+        raise ValueError(f'missing package metadata for {name}')
+    return ' '.join([name, *(hashes[k] for k in keys)]) + '\n'
+
+
 def packages(cache, output):
     """Check the aggregate lock before parsing any package archive."""
     groups, chosen = registry.resolve(cache/'pkg/pkg_summary.bz2')
@@ -105,12 +128,10 @@ def packages(cache, output):
     with lock.open('x') as stream:
         stream.writelines(lines.values())
     check(lock, PACKAGE_LOCK)
-    for name in lines:
-        with tarfile.open(cache/'pkg'/(name+'.tgz'), 'r|xz') as package:
-            entry = next(iter(package))
-            if entry.name != '+CONTENTS' or not entry.isfile() or entry.size > 32*1024**2:
-                raise ValueError(f'invalid package metadata for {name}')
-            metadata(package.extractfile(entry).read(), name, chosen[name])
+    with (output/'packages.builds').open('x') as stream:
+        for name in lines:
+            with tarfile.open(cache/'pkg'/(name+'.tgz'), 'r|xz') as package:
+                stream.write(build_record(package, name, chosen[name]))
     registry.check_advisories(cache, output/'profiles', groups)
     registry.write_index(output/'packages.tsv', chosen)
     for group, names in groups.items():

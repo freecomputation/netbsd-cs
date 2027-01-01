@@ -95,5 +95,6 @@ sh tests/laboratory.sh
 sh tests/profiles.sh
 sh tests/rollback.sh
 "$python" tests/native.py
+"$python" tests/package-builds.py
 "$python" tests/recovery.py
 echo 'Host checks passed. Boot and offline installation require a separate guest test.'

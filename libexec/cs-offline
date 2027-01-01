@@ -63,6 +63,17 @@ books|projects)
     metadata "$1/README.txt"
     cat "$1/README.txt"
     exit 0;;
+builds)
+    [ "$#" = 1 ] || exit 2
+    metadata packages.builds
+    for lock in "$state"/*.lock; do
+        trusted_file "$lock" || fail 'Missing or unsafe profile lock.'
+        group=${lock##*/}; group=${group%.lock}
+        case "$group" in ''|*[!a-z]*) exit 1;; esac
+        metadata "profiles/$group.list"
+        cmp -s "$lock" "profiles/$group.list" || fail "Unexpected package list for $group"
+    done
+    exec sh "$here/cs-builds" packages.builds "$state"/*.lock;;
 audit)
     [ "$#" = 1 ] || exit 2
     metadata pkg_install.conf audit/pkg-vulnerabilities audit/pkgsrc-security.gpg
@@ -110,18 +121,26 @@ if [ -s "$report" ]; then
 else
     [ "$rc" = 0 ] || exit 1
 fi
+metadata packages.builds
+existing=$state/lock/existing
+: >"$existing"
 export PKG_PATH="$base/All"
 # A changed installation must be reconciled first. Never force a downgrade.
 set --
 while IFS= read -r name; do
     case "$name" in ''|[!A-Za-z0-9]*|*[!A-Za-z0-9+._-]*) exit 1;; esac
     trusted_file "All/$name.tgz" || exit 1
-    if pkg_info -e "$name" >/dev/null 2>&1; then continue; fi
+    if pkg_info -e "$name" >/dev/null 2>&1; then
+        echo "$name" >>"$existing"
+        continue
+    fi
     if pkg_info -e "${name%-*}-[0-9]*" >/dev/null 2>&1; then fail "Version mismatch for $name"; fi
     set -- "$@" "$base/All/$name.tgz"
 done < "$list"
+if [ -s "$existing" ]; then sh "$here/cs-builds" packages.builds "$existing"; fi
 if [ "$#" -gt 0 ]; then pkg_add "$@"; fi
 while IFS= read -r name; do pkg_info -e "$name" >/dev/null || fail "Missing package $name"; done < "$list"
+sh "$here/cs-builds" packages.builds "$list"
 cp "$list" "$state/lock/installed"
 mv -f "$state/lock/installed" "$state/$group.lock"
 echo "Installed and verified offline profile $group"

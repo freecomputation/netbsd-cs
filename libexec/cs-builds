@@ -1,0 +1,52 @@
+#!/bin/sh
+# Compare selected package registrations without running their scripts or modifying them.
+set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin LC_ALL=C
+umask 077
+[ "$#" -ge 2 ] || exit 2
+index=$1
+shift
+database=/usr/pkg/pkgdb
+[ "$(pkg_admin config-var PKG_DBDIR)" = "$database" ] && [ ! -L "$database" ] && [ ! -L /usr/pkg ] || exit 1
+[ "$(stat -f '%u:%Lp' /usr/pkg)" = '0:755' ] || exit 1
+work=$(mktemp -d /tmp/cs-builds.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+cat "$@" >"$work/selection"
+awk '
+    BEGIN {print ". type=dir uid=0 mode=0755"}
+    $1 !~ /^[a-zA-Z0-9][a-zA-Z0-9+._-]*$/ {exit 1}
+    FILENAME==ARGV[1] {if(NF!=1)exit 1; selected[$1]=1; next}
+    NF!=4 || seen[$1]++ {exit 1}
+    {for(i=2;i<=4;i++)if(length($i)!=64 || $i !~ /^[0-9a-f]+$/)exit 1}
+    $1 in selected {
+        print $1,"type=dir uid=0 mode=0755"
+        print "+CONTENTS type=file uid=0 mode=0644 sha256="$2
+        print "+BUILD_INFO type=file uid=0 mode=0444 sha256="$3
+        print "+BUILD_VERSION type=file uid=0 mode=0444 sha256="$4
+        print ".."
+        delete selected[$1]
+        count++
+    }
+    END {for(name in selected)exit 1; if(!count)exit 1; print ".."}
+' "$work/selection" "$index" >"$work/spec" || { echo 'Invalid package build selection.' >&2; exit 1; }
+# NetBSD mtree can return zero for missing entries. Require silence as well.
+if ! mtree -P -e -p "$database" -f "$work/spec" >"$work/result" 2>&1 || [ -s "$work/result" ]; then
+    head -12 "$work/result" >&2
+    echo 'Installed package metadata differs from the offline builds. Review before continuing.' >&2
+    exit 1
+fi
+printf 'Verified %s installed package builds.\n' "$(grep -c '^+CONTENTS ' "$work/spec")"
+# These are exceptions in the reviewed binary archives, before any install hooks.
+awk '
+    BEGIN {
+        flags["sbcl-2.6.11"]="1 mprotect"
+        flags["openjdk21-1.21.0.12.8nb6"]="63 mprotect"
+        flags["ghc-9.10.3"]="2 mprotect and ASLR"
+        flags["smlnj-110.99.9"]="1 mprotect and ASLR"
+        flags["firefox-160.0.1nb2"]="2 mprotect"
+        flags["qemu-11.1.4nb2"]="26 mprotect"
+        flags["ruby34-3.4.13"]="1 mprotect"
+    }
+    ($1 in flags) && !shown[$1]++ {print "INFO    PaX exceptions in archive",$1,"-",flags[$1]}
+' "$work/selection"

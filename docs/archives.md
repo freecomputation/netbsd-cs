@@ -34,3 +34,18 @@ cksum -a SHA256 "$scratch/pkg_summary.bz2"
 ```
 
 Keep the original full summary with its original image and source revision. Never edit a saved seed in place. The new index removes a dependency on unrelated packages. Retain the complete new cache as well. Git cannot replace missing package archives, release sets, books, compiler inputs or signed advisories.
+
+## Distinguish builds with the same version
+
+The builder hashes `+CONTENTS`, `+BUILD_INFO` and `+BUILD_VERSION` from each verified archive. `packages.builds` is covered by the catalog manifest. An offline install compares registrations for already installed packages in the requested profile before `pkg_add` and checks the full selection before recording a profile lock. A different build requires review even if the name and version match. A failure after `pkg_add` can leave partially installed packages. Inspect the error and restore the previous test disk before retrying.
+
+```sh
+python3.13 -IBS tests/package-builds.py
+# On a guest installed from this revision
+csupdate offline builds
+csupdate security
+```
+
+`csupdate offline builds` checks all locked profiles, directory and metadata ownership, file types, modes and registration digests. It uses NetBSD `mtree` in physical, read-only mode and treats output about missing files as failure even when `mtree` exits successfully. The check expects the stock `/usr/pkg/pkgdb` layout. A changed registration after an intentional online update needs reconciliation with a newly reviewed catalog. Avoid forcing a downgrade.
+
+The PaX notices describe the original archived programs before installation. Inspect installed executables separately with `paxctl`. Check actual installed files with `pkg_admin check` and independent copies of the matching archives. The registration check excludes files outside the selected package records, extra installed software and local configuration. It cannot establish that the running system is trustworthy.
