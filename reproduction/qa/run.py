@@ -292,9 +292,21 @@ class Console:
         self.enter(command+'; echo '+tag+'-$?')
         result = self.wait(r'\n'+tag+r'-[0-9]+\n[$#]$', timeout)
         code = int(re.search(r'\n'+tag+r'-([0-9]+)\n', result)[1])
-        require(code == status, 'Unexpected status '+str(code)+' for '+command)
-        if expect:
-            require(re.search(expect, result), 'Expected output absent for '+command)
+        try:
+            require(code == status, 'Unexpected status '+str(code)+' for '+command)
+            if expect:
+                require(re.search(expect, result), 'Expected output absent for '+command)
+        except ValueError:
+            # Only send a command after the tagged reply and a fresh root prompt.
+            # An abrupt emulator exit can lose recent package writes.
+            if self.phase in ('foundation','cold','courses','optional','practice','rebuild') and result.endswith('\n#'):
+                self.note('Check failed. Requesting guest shutdown.')
+                try:
+                    self.enter('poweroff')
+                    self.finish()
+                except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+                    self.note('Shutdown unconfirmed. Use a new guest.')
+            raise
         self.note('status '+str(code)+' '+command)
 
     def check(self, name, timeout=3600):
@@ -504,6 +516,13 @@ def credentials(vm, new):
     return keys
 
 
+def check_selection(args):
+    require((args.phase in ('optional','rebuild')) == args.accept_advisories,
+            'Use --accept-advisories only for an optional profile or temporary rebuild tools in a disconnected guest')
+    require(args.phase!='optional' or args.cpu=='max',
+            'NumPy requires x86-64-v2. Use --cpu max for the optional phase.')
+
+
 def prepare(args):
     require(os.geteuid() != 0 and os.uname().sysname=='NetBSD' and os.uname().machine=='amd64', 'Use an ordinary NetBSD amd64 user')
     require(sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode, 'Use python3.13 -IBS run.py')
@@ -512,8 +531,7 @@ def prepare(args):
     require(re.fullmatch('vm-[0-9]+', vm.name) and re.fullmatch(r'/[A-Za-z0-9./_+-]+', str(vm)) and vm.resolve()==vm,
             'Choose a simple canonical vm-N path')
     owned(vm.parent)
-    require((args.phase in ('optional','rebuild')) == args.accept_advisories,
-            'Use --accept-advisories only for an optional profile or temporary rebuild tools in a disconnected guest')
+    check_selection(args)
     new = args.phase in ('install','refusal')
     if new:
         require(not os.path.lexists(vm), 'Installation requires a fresh VM name')

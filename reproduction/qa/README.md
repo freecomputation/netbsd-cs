@@ -25,7 +25,9 @@ python3.13 -IBSu verify-target.py "$work/vm-1"
 
 For offline use replace `--download` with `--saved /absolute/path/to/inputs` from the [input backup](../INPUTS.md). The [preparation script](../prepare.py) checks the source bundle, terminal packages, quarterly index and base set. A completed [recovery drill](../BACKUP.md) already provides `tools/qa`.
 
-Each phase boots with no network adapter or host disk. The installer and QA disc are read-only. Use a new guest number after a partial installation. A successful phase leaves a `.passed` file. The default CPU is `core2duo`. For a second trial use `--cpu max` throughout with a new guest.
+Each phase boots with no network adapter or host disk. The installer and QA disc are read-only. Use a new guest number after a partial installation. A successful phase leaves a `.passed` file. The default `core2duo` works through the 300-package course selection. For a full trial use `--cpu max` throughout, starting at `install`. The optional phase checks that choice before touching the guest.
+
+After a failed command returns to a verified root prompt the runner requests a normal shutdown and reports the failure. A lost console or timeout can still force an abrupt stop. Discard an interrupted disk and start fresh. Even a successful filesystem recovery can leave incomplete package files.
 
 - `install` checks the image, target, GPT, swap, FFS and rejection of unsafe account choices.
 - `foundation` boots without the installer. It checks 46 package builds, 20 labs, 45,446 base files, access, services, entropy, PaX, the catalog, system tests, signed updates, two rollbacks and rejection of altered data.
@@ -44,10 +46,22 @@ qa_run practice "$work/vm-1"
 
 Review [software](../../docs/software.md) and the advisory report first. The next two trials explicitly accept flagged tools after testing the default refusal. Use isolated disposable guests only.
 
-- After `courses`, run `qa_run optional "$work/vm-1" --accept-advisories` for workstation, mathematics, systems, writing and desktop. Expect 792 versions, 31 with advisory matches, 22 labs and 96 files with PaX exceptions. Repeat `practice` and the full filesystem check. With the desktop installed, [the Chalk test](guest/chalk.sh) builds Window Maker in a temporary student home and starts a local Xvfb display with a fresh cookie and TCP disabled. It checks window visibility, rejects access without the cookie and verifies the stock binary after switching back.
+- After `courses`, run `qa_run optional "$work/vm-1" --cpu max --accept-advisories` for workstation, mathematics, systems, writing and desktop. Expect 792 versions, 31 with advisory matches, 22 labs and 96 files with PaX exceptions. Repeat `qa_run practice "$work/vm-1" --cpu max` and the full filesystem check. With the desktop installed, [the Chalk test](guest/chalk.sh) builds Window Maker in a temporary student home and starts a local Xvfb display with a fresh cookie and TCP disabled. It checks window visibility, rejects access without the cookie and verifies the stock binary after switching back.
 - On a second installation after `cold` and before `courses`, run `qa_run rebuild "$work/vm-3" --accept-advisories` to rebuild as the student using temporary tools from the installer. Check the raw image digest and unchanged foundation selection.
 
 [Package checks](guest/pkgcheck.sh) require the exact file totals and diagnostics. For 300 and 792 versions, Findlib hooks update the OCaml search path. Require the precise SHA-256, owner, permissions and directory checks. [Safety checks](guest/safety.sh) allow only the pinned D-Bus launch helper when its package is installed and require the daemon to be inactive. Reconstruct those expectations with [registrations.py](../registrations.py).
+
+## Scientific computing on older processors
+
+The archived `py313-numpy-2.5.5` requires x86-64-v2. On older CPUs NumPy reports `X86_V2` and importing `scipy.linalg`, `contourpy` or `matplotlib.pyplot` also fails. This limitation concerns the mathematics profile. On physical hardware review `cpuctl identify 0` and test the imports as an ordinary user. A package checksum cannot establish CPU compatibility.
+
+To compare the same stopped installation across models, return to the trusted recovery checkout after a successful optional phase. Keep `work` set to the original private directory. Run the [processor test](../processor.py) with the same emulator as the guest.
+
+```sh
+python3.13 -IBSu reproduction/processor.py "$work/tools" "$work/vm-1"
+```
+
+Each boot uses a disposable overlay. Expect the four imports to report the specific baseline error on `core2duo` and `Penryn`, and to succeed on `Nehalem` and `max`. R and SymPy must work in all four cases. An expected refusal records a compatibility limit.
 
 ## Reference emulator
 
