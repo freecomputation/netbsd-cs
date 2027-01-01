@@ -53,10 +53,20 @@ class Overlay(unittest.TestCase):
     def test_selection(self):
         for ident,name in k['KERNELS'].items():
             steps = []
-            c = SimpleNamespace(answer=lambda pattern,text,timeout,**kw:steps.append((text,kw)))
+            menu = '3. Drop to boot prompt\nSPACE to stop countdown.\nOption 1 will be chosen in 5 seconds.'
+            prompts = iter([menu,menu+'\nOption: [1]:','\n>','> rndseed /var/db/entropy-file\n>'])
+            def wait(pattern,timeout,context):
+                view = next(prompts)
+                self.assertRegex(view,pattern)
+                for check in context:
+                    self.assertRegex(view,check)
+            pipe = SimpleNamespace(write=steps.append,flush=lambda:steps.append(None))
+            c = SimpleNamespace(wait=wait,proc=SimpleNamespace(stdin=pipe))
+            c.enter = lambda text:qa['Console'].enter(c,text)
+            c.answer = lambda *a,**kw:qa['Console'].answer(c,*a,**kw)
             k['select'](c,ident)
-            self.assertEqual(steps,[('3',{'required':'3. Drop to boot prompt'}),
-                ('rndseed /var/db/entropy-file',{}),('boot '+k['BASE']+'projects/kernels/'+name,{})])
+            self.assertEqual(steps,[b' ',None,b'3\r',None,b'rndseed /var/db/entropy-file\r',None,
+                ('boot '+k['BASE']+'projects/kernels/'+name+'\r').encode(),None])
 
     def test_busy(self):
         vm = self.work/'vm-1'

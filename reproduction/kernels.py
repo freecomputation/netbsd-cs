@@ -15,7 +15,12 @@ def select(c, ident):
     if ident=='GENERIC':
         return  # Let the normal countdown expire.
     name = KERNELS[ident]
-    c.answer(r'Option 1 will be chosen','3',120,required='3. Drop to boot prompt')
+    # During the countdown a trailing return selects the default. Send just
+    # SPACE and wait for the interactive prompt before entering a number.
+    c.wait(r'Option 1 will be chosen',120,(r'3\. Drop to boot prompt',r'SPACE to stop countdown'))
+    c.proc.stdin.write(b' ')
+    c.proc.stdin.flush()
+    c.answer(r'\nOption: \[1\]:$','3',30,required='3. Drop to boot prompt')
     c.answer(r'\n>$','rndseed /var/db/entropy-file',90)
     c.answer(r'rndseed /var/db/entropy-file[\s\S]*\n>$','boot '+BASE+'projects/kernels/'+name,90)
 
