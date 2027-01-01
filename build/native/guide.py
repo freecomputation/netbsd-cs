@@ -11,7 +11,7 @@ import shutil
 
 ORDER = 'foundation languages extended workstation mathematics systems writing desktop'.split()
 LOCK = 'a97c4ca87bf753e577ba146246770be0af4e74a653dfa1c56ccf08744077e6ba'
-SUMMARY = '17d868b04e16b769d5129d3d9139d917184423339b275b683cc521f856fc432f'
+SUMMARY = '995a8b61d12226749c418ad3690b36845a84120c4fde7d55b1d956ebe464dbf4'
 
 
 def require(ok, message):

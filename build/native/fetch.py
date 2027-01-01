@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 sys.dont_write_bytecode = True
 import inputs
 import media
+import package_index
 import registry
 
 
@@ -29,10 +30,11 @@ def download(url, path, sha=None, *, size=None, algorithm='sha256', decompress=F
         temp = Path(tmp)/path.name
         dest = temp.with_suffix('.gz') if decompress else temp
         print(f'Fetching {path.name}', flush=True)
+        limit = ['--max-filesize', str(size)] if size is not None else []
         subprocess.run(['curl', '-q', '--fail', '--silent', '--show-error', '--location',
                         '--proto', '=https', '--proto-redir', '=https', '--retry', '5',
                         '--retry-all-errors', '--connect-timeout', '30', '--speed-limit', '256',
-                        '--speed-time', '90', '--output', dest, url], check=True)
+                        '--speed-time', '90', *limit, '--output', dest, url], check=True)
         if decompress:
             with gzip.open(dest, 'rb') as source, temp.open('xb') as out:
                 shutil.copyfileobj(source, out)
@@ -76,7 +78,8 @@ def main(cache):
     for file, (path, sha) in inputs.AUTH.items():
         download('https://cdn.netbsd.org/pub/NetBSD/security/'+path, cache/'auth'/file, sha)
     download(inputs.VULN_URL, cache/'audit/pkg-vulnerabilities', registry.VULNS, decompress=True)
-    download(registry.URL+'pkg_summary.bz2', cache/'pkg/pkg_summary.bz2', registry.SUMMARY)
+    if os.path.lexists(cache/'pkg/pkg_summary.bz2'):
+        inputs.check(cache/'pkg/pkg_summary.bz2', registry.SUMMARY)
     sets = media.RELEASE+'amd64/binary/sets/'
     download(sets+'SHA512', cache/'sets/SHA512', media.SET_INDEX)
     for file, sha in media.set_pins(cache).items():
@@ -90,15 +93,15 @@ def main(cache):
         project(cache, name, revision, sha)
     with TemporaryDirectory(dir=cache) as tmp:
         inputs.authenticate(cache, Path(tmp)/'auth')
-        _, chosen = registry.resolve(cache/'pkg/pkg_summary.bz2')
+        chosen = package_index.archives()
 
         def package(name):
             file = name+'.tgz'
-            download(registry.URL+file, cache/'pkg'/file, size=int(chosen[name]['FILE_SIZE'][0]))
+            download(registry.URL+file, cache/'pkg'/file, size=chosen[name])
 
         with ThreadPoolExecutor(2) as pool:
             list(pool.map(package, sorted(chosen)))
-        # No package is extracted or executed before the complete lock matches.
+        package_index.create(cache/'pkg')
         names = inputs.packages(cache, Path(tmp))
         print(f'Verified {len(names)} archives. Supply the local component builds under tools/.')
 

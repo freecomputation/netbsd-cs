@@ -1,5 +1,7 @@
 """Portable negative tests. No installation, real devices or network access."""
 from html.parser import HTMLParser
+import bz2
+import hashlib
 import io
 import os
 from pathlib import Path
@@ -10,6 +12,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
@@ -19,6 +22,7 @@ import disk
 import inputs
 import installer
 import media
+import package_index
 import registry
 import workstation
 
@@ -129,6 +133,46 @@ class Native(unittest.TestCase):
         self.assertIn('guile30', groups['foundation'])
         self.assertTrue(set(s[0] for s in registry.lines('core.txt')) <= set(groups['workstation']))
         self.assertTrue({'go126', 'ruby34', 'ghc', 'openjdk21'} <= set(groups['languages']))
+
+    def test_archive_selection(self):
+        sizes = package_index.archives()
+        self.assertEqual(len(sizes), 792)
+        self.assertEqual(sum(sizes.values()), 2979589604)
+        self.assertEqual(list(sizes), sorted(sizes))
+        self.assertEqual(registry.SUMMARY, catalog.guide.SUMMARY)
+
+    def test_index_creation(self):
+        package = self.root/'example-1.tgz'
+        package.write_bytes(b'fixture')
+        dest = self.root/'pkg_summary.bz2'
+        lock = f'SHA256 (All/{package.name}) = {disk.digest(package)}\n'.encode()
+        summary = b'PKGNAME=example-1\n\n'
+        pin = hashlib.sha256(bz2.compress(summary)).hexdigest()
+        with patch.object(package_index, 'archives', return_value={'example-1': 7}), \
+             patch.object(registry, 'SUMMARY', pin), \
+             patch.object(inputs, 'PACKAGE_LOCK', hashlib.sha256(lock).hexdigest()), \
+             patch.object(subprocess, 'check_output', return_value=summary) as reader:
+            for bad in (b'short', b'altered'):
+                package.write_bytes(bad)
+                with self.assertRaises(ValueError):
+                    package_index.create(self.root)
+                reader.assert_not_called()
+                self.assertFalse(dest.exists())
+            package.write_bytes(b'fixture')
+            reader.return_value = b'wrong'
+            with self.assertRaises(ValueError):
+                package_index.create(self.root)
+            self.assertFalse(dest.exists())
+            reader.return_value = summary
+            package_index.create(self.root)
+            self.assertEqual(bz2.decompress(dest.read_bytes()), summary)
+            reader.reset_mock()
+            package_index.create(self.root)
+            reader.assert_not_called()
+            dest.write_bytes(b'keep')
+            with self.assertRaises(ValueError):
+                package_index.create(self.root)
+            self.assertEqual(dest.read_bytes(), b'keep')
 
     def test_library(self):
         class Links(HTMLParser):

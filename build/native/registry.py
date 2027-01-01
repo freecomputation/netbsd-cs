@@ -10,7 +10,7 @@ from disk import digest
 
 ROOT = Path(__file__).resolve().parents[2]
 URL = 'https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/x86_64/11.0_2026Q4/All/'
-SUMMARY = '17d868b04e16b769d5129d3d9139d917184423339b275b683cc521f856fc432f'
+SUMMARY = '995a8b61d12226749c418ad3690b36845a84120c4fde7d55b1d956ebe464dbf4'
 VULNS = '5e2d34bf0f64f5abeabeb79db444c294959f2a4bdce0108ad27fa7fa323c9432'
 # Some stems are provided by several versions in different pkgsrc directories.
 PREFER = dict(qemu='emulators/qemu', SDL2='devel/SDL2', SDL2_image='graphics/SDL2_image',
