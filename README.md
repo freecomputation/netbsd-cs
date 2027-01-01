@@ -4,6 +4,7 @@
 
 | Goal | Instructions |
 |---|---|
+| Prepare a USB stick and check an X200 | [X200 field test](reproduction/X200.md) |
 | Restore the repositories or check a complete local backup | [Backup and recovery](reproduction/BACKUP.md) |
 | Preserve dependencies, tools and test inputs | [Offline inputs](reproduction/INPUTS.md) |
 | Build and compare the full image | [Reproduction](reproduction/README.md) and [CLI](reproduction/CLI.md) |
