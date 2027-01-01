@@ -2,6 +2,8 @@
 
 This branch preserves the build and test procedures for the [development cycle](CYCLE.md). The installer itself comes from [194517e](https://github.com/freecomputation/netbsd-cs/commit/194517ef3d26b6371e2e700669ad734f3b5c7a64). Building the tip of this branch changes the source embedded in the image. The [recovery command](restore.py) selects the recorded revision automatically.
 
+Start with the [backup and recovery drill](BACKUP.md) to preserve the source repositories, test the component archives and compare independent builds. The [isolated Linux peer](PEER.md) extends the guest tests with a real connection and interrupted transfer.
+
 ## Rebuild offline
 
 Use a trusted full checkout, an ordinary NetBSD 11.1 amd64 account, compiler and X11 sets, Git, Python 3.13, a maintained `gpgv`, and the preserved `seed/cache`. Use short absolute paths. Allow 40 GiB of free disk space before guest tests or component builds. Keep inputs read-only for the duration of the build.
@@ -30,6 +32,8 @@ For an isolated replay without a system verifier, `--archived-verifier` extracts
 - An intact installer contains its own [offline recovery data](../docs/rebuild.md). A recovered `cache` can also be used with the command above.
 - For original acquisition and the four independent component builds, follow the [native instructions](../docs/integrated.md) in a clean checkout of the recorded revision. See the [six source pins](../build/native/revisions.txt) and [four output hashes](../build/native/components.txt). The [optional CLI](CLI.md) needs its own prepared dependency tree. The original CLI build varied across directories. Keep its verified archive for exact assembly.
 - **Git alone cannot recover vanished third-party bytes.** Keep the complete cache locally, including `pkg/pkg_summary.bz2` and `audit/pkg-vulnerabilities`. On 1 January 2027 both official mirrors returned a package summary missing 213 unrelated records. All 792 selected records agreed, but the file digest changed. The original matches the quarterly SHA-512 list. Preserve the original bytes and check new snapshots separately. Do not change the pins to make a download pass.
+
+For a separate build that can tolerate unrelated mirror changes, see the [portable branch](https://github.com/freecomputation/netbsd-cs/blob/integration/portable-11.1/docs/archives.md). It rebuilds the index from verified archives and checks installed package metadata. Keep the two caches, revisions and image digests separate.
 
 ## Regenerate the review records
 
