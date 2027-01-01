@@ -31,8 +31,8 @@ def require(ok, error):
         raise ValueError(error)
 
 
-def pax_segments(data, size):
-    """Yield NetBSD PaX notes in the program headers of amd64 executables and shared objects."""
+def pax_segments(data, size, stream=None):
+    """Read nonzero NetBSD PaX flags, including late PT_NOTE segments in shared objects."""
     if len(data)<HEADER.size or data[:7]!=b'\x7fELF\x02\x01\x01':
         return None
     fields=HEADER.unpack_from(data)
@@ -41,30 +41,42 @@ def pax_segments(data, size):
     offset, stride, count=fields[5],fields[9],fields[10]
     if not count or stride!=PROGRAM.size or offset<HEADER.size or offset+count*stride>len(data):
         return 'unread'
-    result=[]
+    ranges=[]
     for index in range(count):
         header=PROGRAM.unpack_from(data,offset+index*stride)
-        if header[0]!=4:
-            continue
-        pos,length=header[2],header[5]
-        end=pos+length
-        if end>size or end>len(data):
+        if header[0]==4 and header[5]:
+            ranges.append((header[2],header[5]))
+    result=[]
+    last=0
+    for start,length in sorted(ranges):
+        end=start+length
+        if start<last or end>size or length>PREFIX_LIMIT:
             return 'unread'
+        last=end
+        note=data[start:end]
+        if end>len(data):
+            if stream is None:
+                return 'unread'
+            stream.seek(max(start,len(data)))
+            note+=stream.read(length-len(note))
+        if len(note)!=length:
+            return 'unread'
+        pos,end=0,length
         while pos+12<=end:
-            name_len,desc_len,kind=struct.unpack_from('<III',data,pos)
+            name_len,desc_len,kind=struct.unpack_from('<III',note,pos)
             name_start=pos+12
             desc_start=name_start+((name_len+3)&~3)
             pos=desc_start+((desc_len+3)&~3)
             if pos>end:
                 return 'unread'
-            if kind==3 and name_len==4 and data[name_start:name_start+4]==b'PaX\0':
+            if kind==3 and name_len==4 and note[name_start:name_start+4]==b'PaX\0':
                 if desc_len!=4:
                     return 'unread'
-                flags=struct.unpack_from('<I',data,desc_start)[0]
+                flags=struct.unpack_from('<I',note,desc_start)[0]
                 if flags&~63:
                     return 'unread'
                 result.extend(label for bit,label in FLAGS if flags&bit)
-        if any(data[pos:end]):
+        if any(note[pos:end]):
             return 'unread'
     return tuple(result)
 
@@ -88,7 +100,7 @@ def inspect_entry(archive,member,counts):
             data=f.read(HEADER.size)
             if data[:7]==b'\x7fELF\x02\x01\x01':
                 data+=f.read(PREFIX_LIMIT-len(data))
-                notes=pax_segments(data,member.size)
+                notes=pax_segments(data,member.size,f)
                 if notes is not None:
                     counts['native_elf']+=1
                     if notes=='unread':

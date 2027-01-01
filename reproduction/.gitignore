@@ -19,3 +19,9 @@
 !/qa/guest/*.sh
 !/qa/inputs/
 !/qa/inputs/SHA256
+!/host/
+!/host/README.md
+!/host/check-archives.py
+!/host/test-archives.py
+!/host/recheck.sh
+!/host/impact.py
