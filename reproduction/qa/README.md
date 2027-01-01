@@ -7,7 +7,7 @@ Use a regular NetBSD 11.1 amd64 account on a dedicated test system. Start from a
 ```sh
 umask 077
 image=/absolute/path/to/netbsd-cs.img
-work=$(mktemp -d "$PWD/../trial.XXXXXXXX")
+work=$(mktemp -d "$(dirname "$PWD")/trial.XXXXXXXX")
 python3.13 -IBS reproduction/prepare.py "$work/tools" --download --with-base
 cd "$work/tools/qa"
 cksum -a SHA256 -c SHA256

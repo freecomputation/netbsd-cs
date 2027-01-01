@@ -37,9 +37,10 @@ def git(repo, *args, **opts):
     return subprocess.run(['git','-C',repo,*args],check=True,env=ENV,**opts)
 
 
-def bundle(repo, target):
-    names = git(repo,'rev-list','--objects','--no-object-names',REV,stdout=subprocess.PIPE).stdout.splitlines()
-    require(len(set(names))==len(names)==758 and all(re.fullmatch(b'[0-9a-f]{40}',s) for s in names),
+def bundle(repo, target, revision=REV, objects=758, pin=PIN):
+    require(re.fullmatch('[0-9a-f]{40}',revision),'Expected a full commit ID')
+    names = git(repo,'rev-list','--objects','--no-object-names',revision,stdout=subprocess.PIPE).stdout.splitlines()
+    require(len(set(names))==len(names)==objects and all(re.fullmatch(b'[0-9a-f]{40}',s) for s in names),
             'Use the full history of the recorded revision')
     ordered = b'\n'.join(sorted(names))+b'\n'
     # Discard the source checkout's existing pack order, delta and compression choices.
@@ -48,13 +49,13 @@ def bundle(repo, target):
         git(tmp,'init','--bare','--object-format=sha1','-q')
         git(tmp,'unpack-objects','-q',input=data)
         with target.open('xb') as dst:
-            dst.write(('# v2 git bundle\n'+REV+' HEAD\n\n').encode('ascii'))
+            dst.write(('# v2 git bundle\n'+revision+' HEAD\n\n').encode('ascii'))
             dst.flush()
             git(tmp,'pack-objects','--stdout','--no-reuse-object','--no-reuse-delta','--window=0',
                 '--threads=1','--compression=0','--no-use-bitmap-index',input=ordered,stdout=dst)
-        require(digest(target)==PIN,'Unexpected canonical source bundle')
+        require(digest(target)==pin,'Unexpected canonical source bundle')
         git(tmp,'bundle','verify',target,stdout=subprocess.PIPE)
-        git(tmp,'fsck','--strict','--no-progress',REV)
+        git(tmp,'fsck','--strict','--no-progress',revision)
 
 
 def materialize(dest, source, base_set):
