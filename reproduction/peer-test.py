@@ -2,36 +2,17 @@
 from contextlib import contextmanager
 from pathlib import Path
 import argparse
-import fcntl
-import os
-import re
 import runpy
 import subprocess
-import sys
-import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
 peer = runpy.run_path(str(HERE/'peer.py'))
 require = peer['require']
 WIRE = ',addr.type=unix,addr.path=wire'
-MACHINE = ['-no-user-config','-accel','tcg','-machine','pc','-cpu','max','-m','1536',
-           '-nic','none','-display','none','-monitor','none','-parallel','none','-serial','stdio',
-           '-no-reboot','-object','rng-random,filename=/dev/urandom,id=entropy',
-           '-device','virtio-rng-pci,rng=entropy']
+overlay = runpy.run_path(str(HERE/'overlay.py'))
+guest = overlay['guest']
 SMOKE = "su -l student -c 'cd lc && PATH=$PWD:$PATH make smoke'"
-
-
-@contextmanager
-def guest(work, cmd, env, stderr):
-    with subprocess.Popen(cmd,cwd=work,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
-                          stderr=stderr,bufsize=0) as proc:
-        try:
-            yield proc
-        finally:
-            if proc.poll() is None:
-                proc.terminate()
-                proc.wait(timeout=90)
 
 
 @contextmanager
@@ -85,18 +66,12 @@ def connect(c):
 
 def trial(args, qa, disk, work, keys):
     pyte = qa['terminal'](work/'terminal')
-    env = dict(qa['ENV'],HOME=str(work),TMPDIR=str(work))
-    base = ['qemu-system-x86_64']
+    base,env = overlay['machine'](qa,work,args.qemu_root)
     if args.qemu_root:
-        root = args.qemu_root.resolve(strict=True)
-        require(re.fullmatch('/[A-Za-z0-9./_+-]+',str(root)),'Use a simple QEMU path')
-        qa['plain'](root/'share/qemu/linuxboot_dma.bin')
-        env['LD_LIBRARY_PATH'] = str(root/'lib')+':/usr/X11R7/lib'
-        base = [str(root/'bin/qemu-system-x86_64'),'-L',str(root/'share/qemu')]
-    base += MACHINE
-    cmd = base+['-netdev','stream,id=lab,server=off'+WIRE+',reconnect-ms=1000','-device','e1000,netdev=lab,romfile=',
-                '-drive',f'file={disk},format=raw,if=ide,index=0,snapshot=on',
-                '-drive','file=client.tar,format=raw,if=ide,index=1,snapshot=on','-boot','order=c,strict=on']
+        require(qa['digest'](args.qemu_root/'share/qemu/linuxboot_dma.bin')==
+                '9c49e255340c78fc12e54ed043462bca02fb7fca29b7cfab62ff88a5344b6950','Unexpected emulator firmware')
+    cmd = base+overlay['drive'](disk)+['-netdev','stream,id=lab,server=off'+WIRE+',reconnect-ms=1000',
+              '-device','e1000,netdev=lab,romfile=','-drive','file=client.tar,format=raw,if=ide,index=1,snapshot=on']
     with (work/'client.log').open('xb') as log, (work/'client.err').open('xb') as err:
         with guest(work,cmd,env,err) as proc:
             c = qa['Console'](proc,pyte,work,keys,log,'peer')
@@ -114,27 +89,10 @@ def trial(args, qa, disk, work, keys):
 
 
 def run(args):
-    require(os.geteuid()!=0 and os.uname().sysname=='NetBSD' and sys.flags.isolated and
-            sys.flags.no_site and sys.flags.dont_write_bytecode,'Use an ordinary NetBSD user and python3.13 -IBS')
-    os.umask(0o077)
-    runner = args.tools.resolve(strict=True)/'qa/run.py'
-    require(runner.read_bytes()==(HERE/'qa/run.py').read_bytes(),'Prepare matching QA tools first')
-    qa = runpy.run_path(str(runner))
-    vm = args.guest.absolute()
-    require(vm==vm.resolve() and re.fullmatch(r'/[A-Za-z0-9./_+-]+/vm-[0-9]+',str(vm)) and
-            not any(os.path.lexists(vm/n) for n in ('control','monitor')),'Expected stopped vm-N')
-    qa['owned'](vm.parent)
-    qa['owned'](vm)
-    disk = vm/'target.raw'
-    before = qa['plain'](disk,48*1024**3,True)
-    keys = qa['credentials'](vm,False)
-    with disk.open('rb') as fd, tempfile.TemporaryDirectory(dir=vm.parent) as tmp:
-        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        work = Path(tmp)/'private'
+    with overlay['session'](args) as (qa,disk,root,keys):
+        work = root/'private'
         peer['build'](args.client.absolute(),work,args.cache.resolve(strict=True))
         trial(args,qa,disk,work,keys)
-        after = qa['plain'](disk,before.st_size,True)
-        require(os.path.samestat(before,after) and before.st_mtime_ns==after.st_mtime_ns,'Disk changed')
     print('PASS isolated connection, interrupted stream and explicit reconnect')
 
 

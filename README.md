@@ -7,7 +7,7 @@
 | Restore the repositories or check a complete local backup | [Backup and recovery](reproduction/BACKUP.md) |
 | Preserve dependencies, tools and test inputs | [Offline inputs](reproduction/INPUTS.md) |
 | Build and compare the full image | [Reproduction](reproduction/README.md) and [CLI](reproduction/CLI.md) |
-| Test the installation and a real Linux peer in isolation | [Guest tests](reproduction/qa/README.md) and [peer tests](reproduction/PEER.md) |
+| Test the installation, optional kernels and Linux peer in isolation | [Guest tests](reproduction/qa/README.md), [kernel boots](reproduction/KERNELS.md) and [peer tests](reproduction/PEER.md) |
 | Review software, planned work and security | [Workstation](DISTRIBUTION.md), [development cycle](reproduction/CYCLE.md) and [host checks](reproduction/host/README.md) |
 
 ## Check a private copy before restoring
