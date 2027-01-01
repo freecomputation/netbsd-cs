@@ -7,7 +7,8 @@ import runpy
 import tempfile
 import unittest
 
-Console = runpy.run_path(str(Path(__file__).parent/'qa/run.py'))['Console']
+qa = runpy.run_path(str(Path(__file__).parent/'qa/run.py'))
+Console = qa['Console']
 
 
 class Prompt(unittest.TestCase):
@@ -29,6 +30,19 @@ class Prompt(unittest.TestCase):
         self.fake(stream).answer(r'Shall we continue\?', 'b', required='>a: No')
         self.assertFalse(stream)
         self.assertEqual(self.sent,['b'])
+
+    def test_wait_for_acknowledgement(self):
+        reason = 'Account setup incomplete. Set both'
+        chunks = [reason,' passwords', '\nCommand failed','\nHit enter to ', 'continue']
+        qa['acknowledge'](self.fake(chunks),reason)
+        self.assertFalse(chunks)
+        self.assertEqual(self.sent,[''])
+
+    def test_unrelated_pause(self):
+        c = self.fake(['Unexpected error', '\nHit enter to continue'])
+        with self.assertRaises(RuntimeError):
+            qa['acknowledge'](c,'Use a new login starting with')
+        self.assertFalse(self.sent)
 
     def test_wrong_default(self):
         c = self.fake(['Shall we continue?', '\n>a: Yes'])
