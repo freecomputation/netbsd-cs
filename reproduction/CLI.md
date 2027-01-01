@@ -28,7 +28,10 @@ Preserve the whole `inputs` directory separately. It holds a normalized Git bund
 
 ## Build and compare offline
 
+The terminal tests use `tmux`. On NetBSD its Unix socket name must fit in 103 bytes. The test script uses a private directory under the build parent or the recovery checkout parent. Keep at least one parent outside `/tmp`, owned by the build user, with mode 0700 and a canonical path no longer than 59 bytes. The component builder checks the path before compilation. To repeat the test on an existing build, run `sh reproduction/cli-test.sh "$private/first"` from the recovery checkout.
+
 ```sh
+sh reproduction/cli-test.sh --preflight "$private"
 inputs="$private/inputs"
 test "$(cksum -q -a SHA256 "$inputs/SHA256")" = 41b0f9ce2d0f600e62a59c9315d5b61d6aaa256703763266cd84ce122fca3660
 (cd "$inputs" && cksum -a SHA256 -c SHA256)

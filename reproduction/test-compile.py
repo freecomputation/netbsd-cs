@@ -2,8 +2,11 @@
 import hashlib
 from pathlib import Path
 import runpy
+import subprocess
+from types import SimpleNamespace
 import tempfile
 import unittest
+from unittest.mock import patch
 
 build = runpy.run_path(str(Path(__file__).with_name('compile.py')))
 
@@ -39,6 +42,17 @@ class Inputs(unittest.TestCase):
             (self.source/'pkg'/str(i)).write_text('x')
         with self.assertRaisesRegex(ValueError,'Unrecognized downloads'):
             self.stage()
+
+    def test_preflight_before_compilation(self):
+        base = self.root.resolve()
+        args = SimpleNamespace(output=base/'components',cli_kit=base/'kit',jobs=2,
+                               downloads=self.source.resolve())
+        fail = subprocess.CalledProcessError(1,'preflight')
+        with patch('subprocess.run',side_effect=fail) as command:
+            self.assertRaises(subprocess.CalledProcessError,build['compile_all'],args)
+        command.assert_called_once()
+        self.assertEqual(command.call_args.args[0],('sh',build['HERE']/'cli-test.sh','--preflight',args.output))
+        self.assertFalse((args.output/'source.bundle').exists())
 
     def test_cli_kit(self):
         for key in ('SHA256','REVISION','port.bundle','work.tar','rebuild.sh'):

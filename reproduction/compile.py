@@ -77,6 +77,8 @@ def compile_all(args):
                PATH='/usr/pkg/bin:/usr/pkg/sbin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/X11R7/bin')
     def run(*cmd):
         subprocess.run(cmd,env=env,cwd=out,check=True)
+    if args.cli_kit:
+        run('sh',HERE/'cli-test.sh','--preflight',out)
     bundle = out/'source.bundle'
     common['bundle'](HERE.parent,bundle)
     run('git','clone','-q','--template=',bundle,'source')
