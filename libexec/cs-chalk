@@ -63,7 +63,9 @@ build)
     export CPPFLAGS="-I/usr/pkg/include -I/usr/X11R7/include"
     export LDFLAGS="-L/usr/pkg/lib -Wl,-rpath,/usr/pkg/lib -L/usr/X11R7/lib -Wl,-rpath,/usr/X11R7/lib"
     run sh autogen.sh
-    run ./configure --enable-pango --disable-animations --prefix="$prefix" --x-includes=/usr/X11R7/include --x-libraries=/usr/X11R7/lib
+    # Window Maker probes only the header. With pkgsrc libinotify installed,
+    # that selects Linux calls without linking the library. Use its polling fallback.
+    run env ac_cv_header_sys_inotify_h=no ./configure --enable-pango --disable-animations --prefix="$prefix" --x-includes=/usr/X11R7/include --x-libraries=/usr/X11R7/lib
     run gmake -j2
     run gmake install
     mkdir "$work/test-home"
