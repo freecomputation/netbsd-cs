@@ -4,7 +4,7 @@ NetBSD-CS manages three distinct things. Keep a verified backup and a working lo
 
 | Area | Inspect | Change |
 |---|---|---|
-| NetBSD base, kernel and firmware | `csupdate system`, `uname -srm`, official security notices | Follow the NetBSD upgrade guide. Keep GENERIC and recovery media available. |
+| NetBSD base, kernel and firmware | `csupdate verify-base`, `csupdate system`, `uname -srm`, official security notices | Follow the NetBSD upgrade guide. Keep GENERIC and recovery media available. |
 | Installed packages | `csupdate doctor`, `csupdate security`, `csupdate offline`, `csupdate audit` | Select an offline profile or use the configured package service deliberately. |
 | NetBSD-CS resources and commands | `csupdate status`, `csupdate check` | Review an authenticated project upgrade or switch to the preceding local revision. |
 
@@ -18,10 +18,13 @@ The target requests securelevel 1, process visibility restrictions, global PaX A
 csupdate status
 csupdate security
 csupdate doctor
+csupdate verify-base
 csupdate offline verify
 ```
 
 Run the security check again from the root console to check entropy and see all sockets. It checks the configured kernel settings, non-loopback TCP listeners in both Internet families and the installation advisory snapshot. It cannot audit all services or establish the security of the base system. Review UDP services, firewall policy and current [NetBSD notices](https://www.netbsd.org/support/security/) separately. BIOS boot and checksums alone cannot protect against physical replacement of the disk.
+
+The [base system comparison](base-check.md) checks the GENERIC kernel file, 16 release records and 45,446 static file contents. `csupdate verify-base --quick` checks only the kernel file and release records. Expect differences on patched systems and custom kernels. Review those differences against your maintenance records. Use `pkg_admin check` separately to check installed package files against the local package database. Keep [trusted recovery media](rebuild.md) available offline.
 
 ## Packages and advisories
 

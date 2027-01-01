@@ -17,7 +17,10 @@ csupdate upgrade --signed   Verify remote main against local SSH signer policy (
 csupdate packages           Refresh and upgrade pkgsrc packages (root)
 csupdate audit              Fetch signed advisories over HTTPS and audit packages (root)
 csupdate security           Inspect local protections without changing the machine
+csupdate verify-base        Compare GENERIC and static files with NetBSD 11.1 amd64
+csupdate verify-base --quick  Check just the on-disk kernel and release records
 csupdate offline            List cached profiles and audit status
+csupdate offline find WORD  Search the cached packages and see profile warnings
 csupdate offline show NAME  Review dependencies and advisories
 csupdate offline verify     Recheck the local catalog and all files
 csupdate offline install NAME [--accept-advisories]  Install cached profile (root)
@@ -62,6 +65,7 @@ status) printf 'NetBSD-CS %s\n' "$(current)"; uname -srmp; if [ -f "$state/previ
 resources) printf '%s/research\n' "$root";;
 init) exec sh "$root/libexec/cs-user" "$root";;
 security) exec sh "$root/libexec/cs-security";;
+verify-base) shift; exec sh "$root/libexec/cs-base" "$@";;
 offline) shift; exec sh "$root/libexec/cs-offline" "$@";;
 read) shift; exec sh "$root/libexec/cs-read" "$root" "$@";;
 books|projects) [ "$#" = 1 ] || exit 2; exec sh "$root/libexec/cs-offline" "$1";;
